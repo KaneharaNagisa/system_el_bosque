@@ -969,24 +969,6 @@ export function Layout({ children }: { children: ReactNode }) {
                         >
                             長野県下伊那郡阿南町新野
                         </p>
-                        <Link
-                            to="/admin"
-                            style={{
-                                fontSize: "0.68rem",
-                                color: "#5a4a38",
-                                opacity: 0.45,
-                                textDecoration: "none",
-                                transition: "opacity 0.2s",
-                            }}
-                            onMouseEnter={(e) =>
-                                (e.currentTarget.style.opacity = "0.8")
-                            }
-                            onMouseLeave={(e) =>
-                                (e.currentTarget.style.opacity = "0.45")
-                            }
-                        >
-                            管理画面
-                        </Link>
                     </div>
                 </div>
             </footer>
