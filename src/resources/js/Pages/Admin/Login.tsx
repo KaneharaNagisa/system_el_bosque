@@ -149,7 +149,7 @@ export default function Login() {
                                     />
                                     <input
                                         type="email"
-                                        placeholder="admin@elbosque.jp"
+                                        placeholder="メールアドレスを入力してください"
                                         value={data.email}
                                         onChange={(e) =>
                                             setData("email", e.target.value)
