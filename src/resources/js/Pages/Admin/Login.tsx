@@ -287,46 +287,6 @@ export default function Login() {
                             </div>
                         </form>
 
-                        <div
-                            className="mt-6 p-4 rounded-lg"
-                            style={{
-                                backgroundColor: "rgba(18,46,14,0.5)",
-                                border: "1px solid rgba(44,151,108,0.25)",
-                            }}
-                        >
-                            <p
-                                className="text-xs mb-2"
-                                style={{ color: "#6ee7a8" }}
-                            >
-                                デモ用認証情報:
-                            </p>
-                            <div className="space-y-1 text-xs">
-                                <p style={{ color: "#c8ddd0" }}>
-                                    メール:{" "}
-                                    <code
-                                        className="px-1 rounded"
-                                        style={{
-                                            backgroundColor:
-                                                "rgba(44,151,108,0.2)",
-                                        }}
-                                    >
-                                        admin@elbosque.jp
-                                    </code>
-                                </p>
-                                <p style={{ color: "#c8ddd0" }}>
-                                    パスワード:{" "}
-                                    <code
-                                        className="px-1 rounded"
-                                        style={{
-                                            backgroundColor:
-                                                "rgba(44,151,108,0.2)",
-                                        }}
-                                    >
-                                        admin1234
-                                    </code>
-                                </p>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </main>
