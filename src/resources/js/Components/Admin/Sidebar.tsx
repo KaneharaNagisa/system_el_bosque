@@ -433,7 +433,7 @@ export default function AdminSidebar({
             >
                 {!isMenuCollapsed && (
                     <div className="text-xs" style={{ color: "#6ee7a8" }}>
-                        <p>El bosque Admin</p>
+                        <p>El Bosque Admin</p>
                         <p className="mt-1">v1.0.0</p>
                     </div>
                 )}

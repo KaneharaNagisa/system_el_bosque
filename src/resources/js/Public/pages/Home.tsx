@@ -278,7 +278,7 @@ export function Home() {
                             fontWeight: 400,
                         }}
                     >
-                        El bosque — 森の別荘
+                        El Bosque — 森の別荘
                     </p>
 
                     {/* Main Title */}
@@ -977,7 +977,7 @@ export function Home() {
                                     marginBottom: "1rem",
                                 }}
                             >
-                                「El bosque（エル
+                                「El Bosque（エル
                                 ボスケ）」はスペイン語で「森」。長野県南信州、阿南町新野の巣山湖畔に位置するこのログハウスは、手付かずの森と静かな湖に囲まれた、特別な一棟貸し施設です。
                             </p>
                             <p

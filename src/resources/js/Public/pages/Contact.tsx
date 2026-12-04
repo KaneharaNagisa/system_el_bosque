@@ -97,7 +97,7 @@ export function Contact() {
                   marginBottom: "0.65rem",
                 }}
               >
-                El bosque Official LINE
+                El Bosque Official LINE
               </p>
               <h2
                 style={{

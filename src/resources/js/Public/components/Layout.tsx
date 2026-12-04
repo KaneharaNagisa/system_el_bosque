@@ -957,7 +957,7 @@ export function Layout({ children }: { children: ReactNode }) {
                             }}
                         >
                             {
-                                "\u00A9 2026 \u8CB8\u5225\u8358\u30A8\u30EB\u30DC\u30B9\u30B1\uFF08El bosque\uFF09All rights reserved."
+                                "\u00A9 2026 \u8CB8\u5225\u8358\u30A8\u30EB\u30DC\u30B9\u30B1\uFF08El Bosque\uFF09All rights reserved."
                             }
                         </p>
                         <p
