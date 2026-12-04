@@ -89,6 +89,14 @@ const PET_LABELS: Record<string, string> = {
     large1: "大型犬1頭",
     large2: "大型犬2頭",
 };
+const BILLING_OPERATION_START_DATE = "2026-01-01";
+
+function formatLocalDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
 
 function petLabel(hasPet: string, breed?: string) {
     const base = PET_LABELS[hasPet] ?? hasPet;
@@ -175,6 +183,13 @@ export default function Billing({
     const [filterStatus, setFilterStatus] = useState("all");
     const [filterReservationStatus, setFilterReservationStatus] =
         useState("all");
+    const [paidFrom, setPaidFrom] = useState("");
+    const [paidTo, setPaidTo] = useState("");
+    const today = formatLocalDate(new Date());
+    const hasPaidDateFilter = Boolean(paidFrom || paidTo);
+    const effectivePaidFrom =
+        paidFrom || (paidTo ? BILLING_OPERATION_START_DATE : "");
+    const effectivePaidTo = paidTo || (paidFrom ? today : "");
     const [selected, setSelected] = useState<Billing | null>(null);
     const detailExperiencesPagination = useAdminPagination(
         selected?.experiences ?? [],
@@ -209,15 +224,65 @@ export default function Billing({
                 const matchReservationStatus =
                     filterReservationStatus === "all" ||
                     b.reservationStatus === filterReservationStatus;
-                return matchSearch && matchStatus && matchReservationStatus;
+                const matchPaidDate =
+                    !hasPaidDateFilter ||
+                    Boolean(
+                        b.paidAt &&
+                            b.paidAt >= effectivePaidFrom &&
+                            b.paidAt <= effectivePaidTo,
+                    );
+                return (
+                    matchSearch &&
+                    matchStatus &&
+                    matchReservationStatus &&
+                    matchPaidDate
+                );
             }),
-        [billings, searchQuery, filterStatus, filterReservationStatus],
+        [
+            billings,
+            searchQuery,
+            filterStatus,
+            filterReservationStatus,
+            hasPaidDateFilter,
+            effectivePaidFrom,
+            effectivePaidTo,
+        ],
     );
     const pagination = useAdminPagination(filtered);
 
-    const totalPaid = billings
-        .filter((b) => b.status === "paid")
-        .reduce((s, b) => s + b.amount, 0);
+    const periodPaidBillings = useMemo(
+        () =>
+            billings.filter(
+                (b) =>
+                    b.status === "paid" &&
+                    hasPaidDateFilter &&
+                    Boolean(
+                        b.paidAt &&
+                            b.paidAt >= effectivePaidFrom &&
+                            b.paidAt <= effectivePaidTo,
+                    ),
+            ),
+        [billings, hasPaidDateFilter, effectivePaidFrom, effectivePaidTo],
+    );
+    const monthlyPaymentTotals = useMemo(
+        () =>
+            Array.from(
+                periodPaidBillings.reduce((totals, billing) => {
+                    const month = billing.paidAt!.slice(0, 7);
+                    totals.set(month, (totals.get(month) ?? 0) + billing.amount);
+                    return totals;
+                }, new Map<string, number>()),
+            ).sort(([a], [b]) => a.localeCompare(b)),
+        [periodPaidBillings],
+    );
+    const totalPaid = hasPaidDateFilter
+        ? periodPaidBillings.reduce(
+              (sum, billing) => sum + billing.amount,
+              0,
+          )
+        : billings
+              .filter((b) => b.status === "paid")
+              .reduce((sum, b) => sum + b.amount, 0);
     const totalUnpaid = billings
         .filter(
             (b) =>
@@ -328,6 +393,40 @@ export default function Billing({
                     </div>
                 </div>
 
+                {hasPaidDateFilter && (
+                    <div className="bg-white rounded-xl border border-gray-200 p-5 mb-6">
+                        <div className="flex flex-col gap-1 mb-4 sm:flex-row sm:items-center sm:justify-between">
+                            <h2 className="text-base text-gray-900">
+                                月別支払合計
+                            </h2>
+                            <p className="text-xs text-gray-500">
+                                {effectivePaidFrom} 〜 {effectivePaidTo}
+                            </p>
+                        </div>
+                        {monthlyPaymentTotals.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                                {monthlyPaymentTotals.map(([month, amount]) => (
+                                    <div
+                                        key={month}
+                                        className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3"
+                                    >
+                                        <p className="text-xs text-gray-500 mb-1">
+                                            {month.replace("-", "年")}月
+                                        </p>
+                                        <p className="text-xl text-green-600">
+                                            ¥{amount.toLocaleString()}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-gray-500">
+                                該当する支払データはありません。
+                            </p>
+                        )}
+                    </div>
+                )}
+
                 {/* ── 一覧テーブル ── */}
                 <div className="bg-white rounded-xl border border-gray-200">
                     <div className="px-6 py-4 border-b border-gray-200">
@@ -386,6 +485,37 @@ export default function Billing({
                                 <option value="noshow">ドタキャン</option>
                                 <option value="pending">保留中</option>
                             </select>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 mt-3 sm:grid-cols-2">
+                            <label className="text-xs text-gray-600">
+                                支払日（開始日）
+                                <input
+                                    type="date"
+                                    value={paidFrom}
+                                    max={paidTo || today}
+                                    onChange={(e) => {
+                                        setPaidFrom(e.target.value);
+                                        pagination.setCurrentPage(1);
+                                    }}
+                                    className="w-full mt-1 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-[#0a2105] outline-none"
+                                />
+                            </label>
+                            <label className="text-xs text-gray-600">
+                                支払日（終了日）
+                                <input
+                                    type="date"
+                                    value={paidTo}
+                                    min={
+                                        paidFrom ||
+                                        BILLING_OPERATION_START_DATE
+                                    }
+                                    onChange={(e) => {
+                                        setPaidTo(e.target.value);
+                                        pagination.setCurrentPage(1);
+                                    }}
+                                    className="w-full mt-1 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-[#0a2105] outline-none"
+                                />
+                            </label>
                         </div>
                     </div>
 
