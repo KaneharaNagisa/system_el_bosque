@@ -270,6 +270,31 @@ class AdminMemberManagementTest extends TestCase
         $this->assertSame('ヘンコウB', $member->fresh()->nickname);
     }
 
+    public function test_admin_can_register_family_birth_years_for_a_new_member(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->post('/admin/members', [
+                'nickname' => '家族会員',
+                'email' => 'family@example.com',
+                'password' => 'ValidPass1!',
+                'password_confirmation' => 'ValidPass1!',
+                'phone' => '090-1234-5678',
+                'family_type' => 'family',
+                'family_birth_years' => ['2018', '2020'],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $member = User::where('email', 'family@example.com')->firstOrFail();
+        $this->assertSame('family', $member->family_type);
+        $this->assertSame(['2018', '2020'], $member->family_birth_years);
+    }
+
     public function test_admin_member_creation_and_password_change_require_the_new_password_format(): void
     {
         $admin = Admin::create([

@@ -103,6 +103,7 @@ const emptyNewForm = {
     petBreed: "",
     petBreed2: "",
     hasFamily: "individual",
+    familyBirthYears: [] as string[],
     concerns: "",
     howFound: "",
     expectations: "",
@@ -376,6 +377,10 @@ export default function Members({
                 pet_breed: newForm.petBreed.trim() || null,
                 pet_breed2: newForm.petBreed2.trim() || null,
                 family_type: newForm.hasFamily,
+                family_birth_years:
+                    newForm.hasFamily === "family"
+                        ? newForm.familyBirthYears.filter(Boolean)
+                        : [],
                 concerns: newForm.concerns.trim() || null,
                 how_found: newForm.howFound.trim() || null,
                 expectations: newForm.expectations.trim() || null,
@@ -954,13 +959,22 @@ export default function Members({
                                 </label>
                                 <label className="block text-xs text-gray-600">
                                     知ったきっかけ
-                                    <input
+                                    <select
                                         value={editForm.howFound}
                                         onChange={(e) =>
                                             setEF("howFound", e.target.value)
                                         }
-                                        className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                                    />
+                                        className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                                    >
+                                        <option value="">選択してください</option>
+                                        <option value="search">検索エンジン</option>
+                                        <option value="sns">
+                                            SNS（Instagram・X等）
+                                        </option>
+                                        <option value="friend">知人の紹介</option>
+                                        <option value="media">雑誌・テレビ</option>
+                                        <option value="other">その他</option>
+                                    </select>
                                 </label>
                                 <label className="block text-xs text-gray-600">
                                     エルボスケに期待すること
@@ -1347,12 +1361,18 @@ export default function Members({
                                             </label>
                                             <select
                                                 value={newForm.hasFamily}
-                                                onChange={(e) =>
+                                                onChange={(e) => {
+                                                    const hasFamily = e.target.value;
+                                                    setNF("hasFamily", hasFamily);
                                                     setNF(
-                                                        "hasFamily",
-                                                        e.target.value,
-                                                    )
-                                                }
+                                                        "familyBirthYears",
+                                                        hasFamily === "family"
+                                                            ? newForm.familyBirthYears.length
+                                                                ? newForm.familyBirthYears
+                                                                : [""]
+                                                            : [],
+                                                    );
+                                                }}
                                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#0a2105]"
                                             >
                                                 <option value="individual">
@@ -1373,6 +1393,102 @@ export default function Members({
                                             </select>
                                         </div>
                                     </div>
+                                    {newForm.hasFamily === "family" && (
+                                        <section className="mt-4">
+                                            <h4 className="text-xs font-semibold text-gray-500 mb-2">
+                                                ご家族の生まれ年
+                                            </h4>
+                                            {newForm.familyBirthYears.map(
+                                                (year, index) => (
+                                                    <div
+                                                        key={index}
+                                                        className="flex gap-2 mb-2"
+                                                    >
+                                                        <select
+                                                            value={year}
+                                                            onChange={(e) =>
+                                                                setNF(
+                                                                    "familyBirthYears",
+                                                                    newForm.familyBirthYears.map(
+                                                                        (
+                                                                            current,
+                                                                            yearIndex,
+                                                                        ) =>
+                                                                            yearIndex ===
+                                                                            index
+                                                                                ? e
+                                                                                      .target
+                                                                                      .value
+                                                                                : current,
+                                                                    ),
+                                                                )
+                                                            }
+                                                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                                                        >
+                                                            <option value="">
+                                                                生まれ年を選択
+                                                            </option>
+                                                            {FAMILY_BIRTH_YEAR_OPTIONS.map(
+                                                                (option) => (
+                                                                    <option
+                                                                        key={
+                                                                            option
+                                                                        }
+                                                                        value={
+                                                                            option
+                                                                        }
+                                                                    >
+                                                                        {option}
+                                                                        年
+                                                                    </option>
+                                                                ),
+                                                            )}
+                                                        </select>
+                                                        <span className="self-center text-xs text-gray-500">
+                                                            {getApproximateAge(
+                                                                year,
+                                                            )}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setNF(
+                                                                    "familyBirthYears",
+                                                                    newForm.familyBirthYears.filter(
+                                                                        (
+                                                                            _,
+                                                                            yearIndex,
+                                                                        ) =>
+                                                                            yearIndex !==
+                                                                            index,
+                                                                    ),
+                                                                )
+                                                            }
+                                                            className="px-3 text-red-600"
+                                                            aria-label={`家族${index + 1}人目を削除`}
+                                                        >
+                                                            <FaTrashAlt />
+                                                        </button>
+                                                    </div>
+                                                ),
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setNF(
+                                                        "familyBirthYears",
+                                                        [
+                                                            ...newForm.familyBirthYears,
+                                                            "",
+                                                        ],
+                                                    )
+                                                }
+                                                className="flex items-center gap-1 text-sm text-[#0a2105]"
+                                            >
+                                                <FaPlus /> 家族を追加
+                                            </button>
+                                        </section>
+                                    )}
                                 </section>
 
                                 {/* ペット */}
