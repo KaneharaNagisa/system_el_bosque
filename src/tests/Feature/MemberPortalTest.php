@@ -6,6 +6,7 @@ use App\Mail\RegistrationConfirmationMail;
 use App\Models\Availability;
 use App\Models\Billing;
 use App\Models\DayUseReservation;
+use App\Models\DayUseSetting;
 use App\Models\Experience;
 use App\Models\News;
 use App\Models\PendingRegistration;
@@ -664,6 +665,88 @@ class MemberPortalTest extends TestCase
                 ->where('page', 'dayuse-mypage')
                 ->has('reservations', 1)
                 ->where('reservations.0.id', $ownReservation->reservation_code));
+    }
+
+    public function test_authenticated_dayuse_member_can_open_selected_plan_reservation_page(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'dayuse')
+            ->get('/dayuse/reservation?plan=afternoon')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Public/Page')
+                ->where('page', 'dayuse-reservation')
+                ->where('reservationPlan', 'afternoon'));
+    }
+
+    public function test_dayuse_reservation_page_rejects_guests_and_unknown_plans(): void
+    {
+        $this->get('/dayuse/reservation?plan=morning')
+            ->assertRedirect('/dayuse/login');
+
+        $user = User::factory()->create(['status' => 'active']);
+        $this->actingAs($user, 'dayuse')
+            ->get('/dayuse/reservation?plan=unknown')
+            ->assertNotFound();
+    }
+
+    public function test_dayuse_member_can_confirm_only_one_reservation_for_today(): void
+    {
+        DayUseSetting::current()->update([
+            'winter_start_month' => 1,
+            'winter_end_month' => 3,
+        ]);
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'dayuse')
+            ->post('/dayuse/reservations', ['plan' => 'morning'])
+            ->assertRedirect('/dayuse/mypage')
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user, 'dayuse')
+            ->post('/dayuse/reservations', ['plan' => 'afternoon'])
+            ->assertSessionHasErrors('plan');
+
+        $reservation = DayUseReservation::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame('pending', $reservation->status);
+        $this->assertSame(today()->toDateString(), $reservation->use_date->toDateString());
+        $this->assertDatabaseCount('day_use_reservations', 1);
+    }
+
+    public function test_dayuse_reservation_blocks_lodging_reservation_on_same_date(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        DayUseReservation::create([
+            'reservation_code' => 'DAY-BLOCK01',
+            'user_id' => $user->id,
+            'guest_name' => $user->nickname ?: '時間貸し会員',
+            'use_date' => today()->addDay(),
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+        Availability::create([
+            'date' => today()->addDay()->toDateString(),
+            'status' => 'available',
+            'source' => null,
+        ]);
+        Availability::create([
+            'date' => today()->addDays(2)->toDateString(),
+            'status' => 'available',
+            'source' => null,
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->post('/reservations', [
+                'checkin' => today()->addDay()->toDateString(),
+                'checkout' => today()->addDays(2)->toDateString(),
+                'guests' => 2,
+                'pets' => 'none',
+                'supportPlan' => 'no',
+                'experiences' => [],
+                'message' => '',
+            ])
+            ->assertSessionHasErrors('checkin');
     }
 
     public function test_dayuse_withdrawal_disables_lodging_and_dayuse_login(): void

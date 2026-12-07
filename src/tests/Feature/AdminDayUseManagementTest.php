@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\DayUseReservation;
 use App\Models\News;
 use App\Models\Reservation;
 use App\Models\User;
@@ -14,7 +15,7 @@ class AdminDayUseManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_register_morning_and_afternoon_without_overlap(): void
+    public function test_admin_rejects_multiple_day_use_reservations_on_the_same_date(): void
     {
         $admin = Admin::create([
             'name' => '管理者',
@@ -37,9 +38,9 @@ class AdminDayUseManagementTest extends TestCase
             'use_date' => '2027-07-15',
             'plan' => 'afternoon',
             'status' => 'confirmed',
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasErrors('plan');
 
-        $this->assertDatabaseCount('day_use_reservations', 2);
+        $this->assertDatabaseCount('day_use_reservations', 1);
     }
 
     public function test_admin_rejects_full_day_overlap_and_lodging_overlap(): void
@@ -179,5 +180,41 @@ class AdminDayUseManagementTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('images.16.key', 'dayuse.hero')
                 ->where('images.16.label', '時間貸し：トップヒーロー背景'));
+    }
+
+    public function test_day_use_reservations_are_blocked_dates_in_admin_and_lodging_forms(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-BLOCK01',
+            'guest_name' => '時間貸し利用者',
+            'guest_phone' => '090-0000-0000',
+            'use_date' => today()->addDay(),
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+        $date = $reservation->use_date->toDateString();
+
+        $this->get('/reservation')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('availability.0.date', $date)
+                ->where('availability.0.status', 'booked'));
+
+        $session = $this->withSession(['admin_user' => $admin->id]);
+        $session->get('/admin/reservations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('bookedDates.0', $date));
+
+        $session->get('/admin/master/availability')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where("bookedReservations.{$date}.id", $reservation->reservation_code)
+                ->where("bookedReservations.{$date}.reservationType", 'dayuse'));
     }
 }

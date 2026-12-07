@@ -9,6 +9,7 @@ import {
     DayUseLogin,
     DayUseMyPage,
     DayUseRegister,
+    DayUseReservation,
 } from "../../Public/pages/DayUseMembers";
 import { Experiences } from "../../Public/pages/Experiences";
 import { FAQ } from "../../Public/pages/FAQ";
@@ -47,6 +48,7 @@ const pages = {
     "dayuse-login": DayUseLogin,
     "dayuse-register": DayUseRegister,
     "dayuse-mypage": DayUseMyPage,
+    "dayuse-reservation": DayUseReservation,
     mypage: MyPage,
     "reservation-history": ReservationHistory,
     "password-reset": PasswordReset,
@@ -73,6 +75,7 @@ const titles: Record<keyof typeof pages, string> = {
     "dayuse-login": "時間貸しログイン | 貸別荘エルボスケ",
     "dayuse-register": "時間貸し会員登録 | 貸別荘エルボスケ",
     "dayuse-mypage": "時間貸しマイページ | 貸別荘エルボスケ",
+    "dayuse-reservation": "時間貸し予約 | 貸別荘エルボスケ",
     mypage: "マイページ | 貸別荘エルボスケ",
     "reservation-history": "予約履歴 | 貸別荘エルボスケ",
     "password-reset": "パスワード再設定 | 貸別荘エルボスケ",

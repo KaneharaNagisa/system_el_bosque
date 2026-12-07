@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\PriceAdjustmentController;
 use App\Http\Controllers\Admin\PricingSettingController;
 use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\DayUseMyPageController;
+use App\Http\Controllers\DayUseReservationController as MemberDayUseReservationController;
 use App\Http\Controllers\MemberAuthController;
 use App\Http\Controllers\MemberReservationController;
 use App\Http\Controllers\MyPageController;
@@ -84,6 +85,15 @@ Route::prefix('dayuse')->name('dayuse.')->group(function () {
 
     Route::middleware('dayuse.auth')->group(function () {
         Route::get('/mypage', [DayUseMyPageController::class, 'show'])->name('mypage');
+        Route::get('/reservation', fn (Request $request) => app(PublicSiteController::class)->show('dayuse-reservation', [
+            'reservationPlan' => match ($request->string('plan')->toString()) {
+                'morning' => 'morning',
+                'afternoon' => 'afternoon',
+                'full_day' => 'full_day',
+                default => abort(404),
+            },
+        ]))->name('reservation');
+        Route::post('/reservations', [MemberDayUseReservationController::class, 'store'])->name('reservations.store');
         Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
         Route::patch('/mypage', [MyPageController::class, 'update'])->name('mypage.update');
         Route::patch('/mypage/password', [MyPageController::class, 'password'])->name('mypage.password');

@@ -2,16 +2,17 @@
 
 namespace App\Services;
 
-use App\Models\Availability;
-use App\Models\Admin;
-use App\Models\Reservation;
 use App\Mail\GoogleCalendarReservationConflictMail;
+use App\Models\Admin;
+use App\Models\Availability;
+use App\Models\DayUseReservation;
+use App\Models\Reservation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 
 class GoogleCalendarSyncService
@@ -59,7 +60,7 @@ class GoogleCalendarSyncService
             }
         });
 
-        if (!empty($conflictedDates)) {
+        if (! empty($conflictedDates)) {
             $adminEmails = Admin::query()
                 ->whereNotNull('email')
                 ->pluck('email')
@@ -68,7 +69,7 @@ class GoogleCalendarSyncService
                 ->values()
                 ->all();
 
-            if (!empty($adminEmails)) {
+            if (! empty($adminEmails)) {
                 Mail::to($adminEmails)->send(new GoogleCalendarReservationConflictMail($conflictedDates));
             }
         }
@@ -118,15 +119,72 @@ class GoogleCalendarSyncService
 
     public function deleteReservationEvent(Reservation $reservation): void
     {
-        if (!$reservation->google_calendar_event_id) {
+        if (! $reservation->google_calendar_event_id) {
             return;
         }
 
         $response = $this->calendarRequest()->delete(
-            $this->eventsUrl() . '/' . rawurlencode($reservation->google_calendar_event_id),
+            $this->eventsUrl().'/'.rawurlencode($reservation->google_calendar_event_id),
         );
 
-        if (!$response->successful() && $response->status() !== 404) {
+        if (! $response->successful() && $response->status() !== 404) {
+            $response->throw();
+        }
+
+        $reservation->update(['google_calendar_event_id' => null]);
+    }
+
+    public function createDayUseReservationEvent(DayUseReservation $reservation): void
+    {
+        if ($reservation->google_calendar_event_id || $reservation->status === 'cancelled') {
+            return;
+        }
+
+        $reservation->loadMissing('user');
+        $timezone = config('services.google_calendar.timezone') ?: 'Asia/Tokyo';
+        $guestName = $reservation->user?->nickname ?: $reservation->guest_name;
+        $planLabel = match ($reservation->plan) {
+            'morning' => '午前 9:00〜12:00',
+            'afternoon' => '午後 13:00〜16:00',
+            'full_day' => '1日 9:00〜16:00',
+            default => $reservation->plan,
+        };
+        $event = $this->calendarRequest()->post($this->eventsUrl(), [
+            'summary' => 'エルボスケ 時間貸し予約',
+            'description' => "予約番号: {$reservation->reservation_code}\n利用者: {$guestName}\nプラン: {$planLabel}",
+            'start' => [
+                'date' => $reservation->use_date->toDateString(),
+                'timeZone' => $timezone,
+            ],
+            'end' => [
+                'date' => $reservation->use_date->copy()->addDay()->toDateString(),
+                'timeZone' => $timezone,
+            ],
+            'extendedProperties' => [
+                'private' => [
+                    'day_use_reservation_code' => $reservation->reservation_code,
+                ],
+            ],
+        ])->throw()->json();
+
+        if (empty($event['id'])) {
+            throw new RuntimeException('Google Calendarの時間貸し予約予定IDを取得できませんでした。');
+        }
+
+        $reservation->update(['google_calendar_event_id' => $event['id']]);
+    }
+
+    public function deleteDayUseReservationEvent(DayUseReservation $reservation): void
+    {
+        if (! $reservation->google_calendar_event_id) {
+            return;
+        }
+
+        $response = $this->calendarRequest()->delete(
+            $this->eventsUrl().'/'.rawurlencode($reservation->google_calendar_event_id),
+        );
+
+        if (! $response->successful() && $response->status() !== 404) {
             $response->throw();
         }
 
@@ -151,7 +209,7 @@ class GoogleCalendarSyncService
         $conflicts = $calendarDates
             ->filter(function (string $date) use ($confirmedReservations) {
                 return $confirmedReservations->contains(
-                    fn(Reservation $reservation): bool => $reservation->check_in->lte($date)
+                    fn (Reservation $reservation): bool => $reservation->check_in->lte($date)
                         && $reservation->check_out->gt($date)
                 );
             })
@@ -173,7 +231,7 @@ class GoogleCalendarSyncService
 
         do {
             $response = $this->calendarRequest()->get(
-                'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode($this->calendarId()) . '/events',
+                'https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($this->calendarId()).'/events',
                 array_filter([
                     'timeMin' => $start->startOfDay()->toIso8601String(),
                     'timeMax' => $end->addDay()->startOfDay()->toIso8601String(),
@@ -190,15 +248,20 @@ class GoogleCalendarSyncService
         $reservationEventIds = Reservation::query()
             ->whereNotNull('google_calendar_event_id')
             ->pluck('google_calendar_event_id')
+            ->merge(
+                DayUseReservation::query()
+                    ->whereNotNull('google_calendar_event_id')
+                    ->pluck('google_calendar_event_id')
+            )
             ->all();
         $activeEvents = collect($events)
-            ->reject(fn(array $event) => ($event['status'] ?? null) === 'cancelled');
+            ->reject(fn (array $event) => ($event['status'] ?? null) === 'cancelled');
         $conflictEvents = $activeEvents
-            ->reject(fn(array $event) => isset($event['id'])
+            ->reject(fn (array $event) => isset($event['id'])
                 && in_array($event['id'], $reservationEventIds, true));
 
-        $datesForEvents = fn($calendarEvents) => $calendarEvents
-            ->flatMap(fn(array $event) => $this->eventDates($event, $start, $end))
+        $datesForEvents = fn ($calendarEvents) => $calendarEvents
+            ->flatMap(fn (array $event) => $this->eventDates($event, $start, $end))
             ->unique()
             ->sort()
             ->values()
@@ -225,7 +288,7 @@ class GoogleCalendarSyncService
         }
 
         return collect(CarbonPeriod::create($start, $end))
-            ->map(fn($date) => $date->format('Y-m-d'))
+            ->map(fn ($date) => $date->format('Y-m-d'))
             ->all();
     }
 
@@ -248,14 +311,14 @@ class GoogleCalendarSyncService
     private function eventsUrl(): string
     {
         return 'https://www.googleapis.com/calendar/v3/calendars/'
-            . rawurlencode($this->calendarId()) . '/events';
+            .rawurlencode($this->calendarId()).'/events';
     }
 
     private function calendarId(): string
     {
         $calendarId = config('services.google_calendar.calendar_id');
 
-        if (!$calendarId) {
+        if (! $calendarId) {
             throw new RuntimeException('Google Calendar IDが設定されていません。');
         }
 

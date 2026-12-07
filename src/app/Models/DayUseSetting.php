@@ -38,4 +38,11 @@ class DayUseSetting extends Model
             'winterEndMonth' => $this->winter_end_month,
         ];
     }
+
+    public function isWinterMonth(int $month): bool
+    {
+        return $this->winter_start_month <= $this->winter_end_month
+            ? $month >= $this->winter_start_month && $month <= $this->winter_end_month
+            : $month >= $this->winter_start_month || $month <= $this->winter_end_month;
+    }
 }

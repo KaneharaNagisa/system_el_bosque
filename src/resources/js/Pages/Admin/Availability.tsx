@@ -71,6 +71,8 @@ interface BookedInfo {
     checkOut: string;
     phone?: string;
     status: string;
+    reservationType: "lodging" | "dayuse";
+    databaseId: number;
 }
 
 interface Props {
@@ -168,10 +170,13 @@ export default function Availability({
         );
     };
 
-    const handleCancelReservation = (resId: string) => {
-        const numId = resId.replace("RSV-", "").replace(/^0+/, "");
+    const handleCancelReservation = (reservation: BookedInfo) => {
+        const url =
+            reservation.reservationType === "dayuse"
+                ? `/admin/day-use/reservations/${reservation.databaseId}/status`
+                : `/admin/reservations/${reservation.databaseId}`;
         router.patch(
-            `/admin/reservations/${numId}`,
+            url,
             { status: "cancelled" },
             {
                 preserveScroll: true,
@@ -449,10 +454,35 @@ export default function Availability({
                                 {(
                                     [
                                         ["予約ID", modalInfo.id],
-                                        ["宿泊者名", modalInfo.guestName],
-                                        ["人数", `${modalInfo.guestCount}名`],
-                                        ["チェックイン", modalInfo.checkIn],
-                                        ["チェックアウト", modalInfo.checkOut],
+                                        [
+                                            modalInfo.reservationType ===
+                                            "dayuse"
+                                                ? "利用者名"
+                                                : "宿泊者名",
+                                            modalInfo.guestName,
+                                        ],
+                                        ...(modalInfo.reservationType ===
+                                        "dayuse"
+                                            ? [
+                                                  [
+                                                      "利用日",
+                                                      modalInfo.checkIn,
+                                                  ] as [string, string],
+                                              ]
+                                            : [
+                                                  [
+                                                      "人数",
+                                                      `${modalInfo.guestCount}名`,
+                                                  ] as [string, string],
+                                                  [
+                                                      "チェックイン",
+                                                      modalInfo.checkIn,
+                                                  ] as [string, string],
+                                                  [
+                                                      "チェックアウト",
+                                                      modalInfo.checkOut,
+                                                  ] as [string, string],
+                                              ]),
                                         ["連絡先", modalInfo.phone ?? "−"],
                                     ] as [string, string][]
                                 ).map(([label, value]) => (
@@ -505,7 +535,7 @@ export default function Availability({
                                         <button
                                             onClick={() =>
                                                 handleCancelReservation(
-                                                    modalInfo.id,
+                                                    modalInfo,
                                                 )
                                             }
                                             className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700"

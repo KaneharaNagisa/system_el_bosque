@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Billing;
 use App\Models\Availability;
+use App\Models\Billing;
+use App\Models\DayUseReservation;
 use App\Models\Experience;
 use App\Models\PricingSetting;
 use App\Models\Reservation;
 use App\Services\GoogleCalendarSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 use Yasumi\Yasumi;
@@ -40,7 +41,7 @@ class MemberReservationController extends Controller
 
         $samePendingReservation = $this->samePendingReservation($request, $validated);
 
-        if ($samePendingReservation && !$this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
+        if ($samePendingReservation && ! $this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
             return $this->redirectToComplete($samePendingReservation, $pricingSetting, 0);
         }
 
@@ -48,9 +49,9 @@ class MemberReservationController extends Controller
             ->whereDate('date', '>=', $checkin)
             ->whereDate('date', '<', $checkout)
             ->get()
-            ->keyBy(fn(Availability $availability) => $availability->date->toDateString());
+            ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
 
-        if (!$this->hasAvailableNights($checkin, $checkout, $availabilityByDate)) {
+        if (! $this->hasAvailableNights($checkin, $checkout, $availabilityByDate)) {
             throw ValidationException::withMessages([
                 'checkin' => '選択された日程は現在予約できません。空き状況を再確認してください。',
             ]);
@@ -72,7 +73,7 @@ class MemberReservationController extends Controller
         }
 
         $unavailableExperience = $experienceRates->first(
-            fn(Experience $experience) => !$this->isExperienceAvailableOn($experience, $checkin)
+            fn (Experience $experience) => ! $this->isExperienceAvailableOn($experience, $checkin)
         );
 
         if ($unavailableExperience) {
@@ -83,6 +84,7 @@ class MemberReservationController extends Controller
 
         $experiencesTotal = collect($validated['experiences'] ?? [])->sum(function (string $experience) use ($experienceRates, $validated) {
             $option = $experienceRates->get($experience);
+
             return $option->price * ($option->pricing_type === 'per_person' ? $validated['guests'] : 1);
         });
         $breakdown = [
@@ -103,14 +105,16 @@ class MemberReservationController extends Controller
         }
 
         $created = false;
-        $reservation = DB::transaction(function () use ($request, $validated, $amount, $breakdown, $pricingSetting, &$created) {
+        $reservation = DB::transaction(function () use ($request, $validated, $amount, $breakdown, &$created) {
             Availability::query()->lockForUpdate()->get();
+            DayUseReservation::query()->lockForUpdate()->get();
+            Reservation::query()->lockForUpdate()->get();
 
             $samePendingReservation = $this->samePendingReservation($request, $validated);
             $checkin = Carbon::parse($validated['checkin']);
             $checkout = Carbon::parse($validated['checkout']);
 
-            if ($samePendingReservation && !$this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
+            if ($samePendingReservation && ! $this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
                 return $samePendingReservation;
             }
 
@@ -121,7 +125,7 @@ class MemberReservationController extends Controller
             }
 
             $reservation = Reservation::create([
-                'reservation_code' => 'RSV-' . Str::upper(Str::random(8)),
+                'reservation_code' => 'RSV-'.Str::upper(Str::random(8)),
                 'user_id' => $request->user()->id,
                 'check_in' => $validated['checkin'],
                 'check_out' => $validated['checkout'],
@@ -135,7 +139,7 @@ class MemberReservationController extends Controller
             ]);
 
             Billing::create([
-                'billing_code' => 'BIL-' . Str::upper(Str::random(8)),
+                'billing_code' => 'BIL-'.Str::upper(Str::random(8)),
                 'reservation_id' => $reservation->id,
                 'amount' => $amount,
                 'breakdown' => $breakdown,
@@ -177,7 +181,7 @@ class MemberReservationController extends Controller
 
     private function isExperienceAvailableOn(Experience $experience, Carbon $date): bool
     {
-        if (!$experience->period_start || !$experience->period_end) {
+        if (! $experience->period_start || ! $experience->period_end) {
             return true;
         }
 
@@ -202,11 +206,17 @@ class MemberReservationController extends Controller
 
     private function hasConflictingReservation(Carbon $checkin, Carbon $checkout, ?Reservation $allowedReservation = null): bool
     {
-        return Reservation::query()
+        $hasLodgingConflict = Reservation::query()
             ->whereIn('status', ['pending', 'confirmed'])
-            ->when($allowedReservation, fn($query) => $query->whereKeyNot($allowedReservation->id))
+            ->when($allowedReservation, fn ($query) => $query->whereKeyNot($allowedReservation->id))
             ->whereDate('check_in', '<', $checkout)
             ->whereDate('check_out', '>', $checkin)
+            ->exists();
+
+        return $hasLodgingConflict || DayUseReservation::query()
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->whereDate('use_date', '>=', $checkin)
+            ->whereDate('use_date', '<', $checkout)
             ->exists();
     }
 

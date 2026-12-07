@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DayUseReservation;
+use App\Models\DayUseSetting;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Services\GoogleCalendarSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class DayUseReservationController extends Controller
 {
@@ -22,7 +25,7 @@ class DayUseReservationController extends Controller
             ->orderByDesc('use_date')
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn(DayUseReservation $reservation) => [
+            ->map(fn (DayUseReservation $reservation) => [
                 'id' => $reservation->id,
                 'reservationCode' => $reservation->reservation_code,
                 'memberId' => $reservation->user_id,
@@ -35,7 +38,7 @@ class DayUseReservationController extends Controller
                 'note' => $reservation->note,
             ]);
 
-        $members = User::orderBy('nickname')->get()->map(fn(User $user) => [
+        $members = User::orderBy('nickname')->get()->map(fn (User $user) => [
             'id' => $user->id,
             'nickname' => $user->nickname,
             'phone' => $user->phone,
@@ -48,18 +51,24 @@ class DayUseReservationController extends Controller
     {
         $validated = $this->validateReservation($request);
 
-        DB::transaction(function () use ($validated) {
+        $reservation = DB::transaction(function () use ($validated) {
             $this->assertAvailable(
                 $validated['use_date'],
                 $validated['plan'],
                 $validated['status'],
             );
 
-            DayUseReservation::create([
-                'reservation_code' => 'DAY-' . strtoupper(Str::random(8)),
+            return DayUseReservation::create([
+                'reservation_code' => 'DAY-'.strtoupper(Str::random(8)),
                 ...$this->reservationValues($validated),
             ]);
         });
+
+        try {
+            app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return back()->with('message', '時間貸し予約を登録しました');
     }
@@ -68,6 +77,8 @@ class DayUseReservationController extends Controller
     {
         $validated = $this->validateReservation($request);
         $reservation = DayUseReservation::findOrFail($id);
+
+        $previousEventId = $reservation->google_calendar_event_id;
 
         DB::transaction(function () use ($validated, $reservation) {
             $this->assertAvailable(
@@ -79,6 +90,19 @@ class DayUseReservationController extends Controller
 
             $reservation->update($this->reservationValues($validated));
         });
+
+        try {
+            if ($reservation->status === 'cancelled') {
+                app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
+            } elseif ($previousEventId) {
+                app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
+                app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
+            } else {
+                app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return back()->with('message', '時間貸し予約を更新しました');
     }
@@ -100,6 +124,16 @@ class DayUseReservationController extends Controller
         }
 
         $reservation->update(['status' => $validated['status']]);
+
+        try {
+            if ($validated['status'] === 'cancelled') {
+                app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
+            } else {
+                app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return back()->with('message', '時間貸し予約のステータスを更新しました');
     }
@@ -145,9 +179,10 @@ class DayUseReservationController extends Controller
         }
 
         $month = (int) substr($useDate, 5, 2);
-        if ($month <= 3 || $month === 12) {
+        $setting = DayUseSetting::current();
+        if ($setting->isWinterMonth($month)) {
             throw ValidationException::withMessages([
-                'use_date' => '12月〜3月は冬季休業のため登録できません。',
+                'use_date' => "{$setting->winter_start_month}月〜{$setting->winter_end_month}月は冬季休業のため登録できません。",
             ]);
         }
 
@@ -164,22 +199,14 @@ class DayUseReservationController extends Controller
         }
 
         $hasDayUseConflict = DayUseReservation::query()
-            ->when($exceptId, fn($query) => $query->whereKeyNot($exceptId))
+            ->when($exceptId, fn ($query) => $query->whereKeyNot($exceptId))
             ->whereDate('use_date', $useDate)
             ->whereIn('status', ['pending', 'confirmed'])
-            ->where(function ($query) use ($plan) {
-                $query->where('plan', 'full_day');
-                if ($plan === 'full_day') {
-                    $query->orWhereIn('plan', ['morning', 'afternoon']);
-                } else {
-                    $query->orWhere('plan', $plan);
-                }
-            })
             ->exists();
 
         if ($hasDayUseConflict) {
             throw ValidationException::withMessages([
-                'plan' => '選択した時間帯は既存の時間貸し予約と重複しています。',
+                'plan' => '同日は1件までのため、既存の時間貸し予約と重複しています。',
             ]);
         }
     }

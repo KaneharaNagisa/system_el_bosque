@@ -176,6 +176,12 @@
     width: auto;
 }
 
+.dayuse-reservation-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
 .dayuse-account-hero {
     padding: 58px 20px 48px;
     background: #4a6b53;
@@ -616,9 +622,11 @@
 }
 
 .dayuse-ticket-example svg {
+    display: block;
     width: 100%;
     max-width: 360px;
     height: auto;
+    margin: 0 auto;
     filter: drop-shadow(0 2px 6px rgba(62, 47, 40, 0.08));
 }
 
@@ -997,5 +1005,9 @@
     .dayuse-profile-list div {
         grid-template-columns: 1fr;
         gap: 4px;
+    }
+
+    .dayuse-reservation-actions {
+        grid-template-columns: 1fr;
     }
 }

@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Availability;
-use App\Models\DayUseSetting;
 use App\Models\Contact;
+use App\Models\DayUseReservation;
+use App\Models\DayUseSetting;
 use App\Models\Experience;
 use App\Models\FacilityGalleryItem;
 use App\Models\Faq;
@@ -53,18 +54,25 @@ class PublicSiteController extends Controller
             'availability' => $this->availability($page),
             'fixedPage' => $fixedPage,
             'pricingSetting' => $usesPricing ? PricingSetting::current()->toFrontend() : null,
-            'dayUseIsLodgingBooked' => $page === 'dayuse' && Reservation::query()
+            'dayUseIsLodgingBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && Reservation::query()
                 ->whereIn('status', ['pending', 'confirmed'])
                 ->whereDate('check_in', '<=', today())
                 ->whereDate('check_out', '>', today())
                 ->exists(),
-            'dayUseSetting' => $page === 'dayuse' ? DayUseSetting::current()->toFrontend() : null,
+            'dayUseIsBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && DayUseReservation::query()
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereDate('use_date', today())
+                ->exists(),
+            'dayUseSetting' => in_array($page, ['dayuse', 'dayuse-reservation'], true)
+                ? DayUseSetting::current()->toFrontend()
+                : null,
             'images' => $images->mapWithKeys(function (ImageAsset $image) {
                 $variants = $image->variants ?? [];
+
                 return [$image->key => [
-                    'url' => asset('storage/' . $image->path),
+                    'url' => asset('storage/'.$image->path),
                     'srcSet' => collect($variants)
-                        ->map(fn(string $path, string $width) => asset('storage/' . $path) . ' ' . $width . 'w')
+                        ->map(fn (string $path, string $width) => asset('storage/'.$path).' '.$width.'w')
                         ->implode(', ') ?: null,
                     'sizes' => '(max-width: 640px) 100vw, (max-width: 1024px) 80vw, 1440px',
                 ]];
@@ -80,9 +88,9 @@ class PublicSiteController extends Controller
                         'title' => $item->title,
                         'sortOrder' => $item->sort_order,
                         'fallbackKey' => $item->fallback_key,
-                        'url' => $path ? asset('storage/' . $path) : null,
+                        'url' => $path ? asset('storage/'.$path) : null,
                         'srcSet' => collect($variants)
-                            ->map(fn(string $variantPath, string $width) => asset('storage/' . $variantPath) . ' ' . $width . 'w')
+                            ->map(fn (string $variantPath, string $width) => asset('storage/'.$variantPath).' '.$width.'w')
                             ->implode(', ') ?: null,
                         'sizes' => $path ? '(max-width: 640px) 100vw, (max-width: 1024px) 80vw, 1440px' : null,
                     ];
@@ -113,7 +121,7 @@ class PublicSiteController extends Controller
 
     private function news(string $page): array
     {
-        if (!in_array($page, ['home', 'mypage', 'news', 'dayuse'], true)) {
+        if (! in_array($page, ['home', 'mypage', 'news', 'dayuse'], true)) {
             return [];
         }
 
@@ -126,7 +134,7 @@ class PublicSiteController extends Controller
         } elseif ($page !== 'news') {
             $target = $page === 'home' ? 'top' : 'mypage';
             $query->whereIn('target', [$target, 'both']);
-        } elseif (!Auth::check()) {
+        } elseif (! Auth::check()) {
             $query->whereIn('target', ['top', 'both']);
         }
 
@@ -135,7 +143,7 @@ class PublicSiteController extends Controller
 
     private function experiences(string $page): array
     {
-        if (!in_array($page, ['pricing', 'experiences', 'reservation-detail', 'reservation-confirm'], true)) {
+        if (! in_array($page, ['pricing', 'experiences', 'reservation-detail', 'reservation-confirm'], true)) {
             return [];
         }
 
@@ -143,12 +151,12 @@ class PublicSiteController extends Controller
             ->where('is_active', true)
             ->when(
                 in_array($page, ['reservation-detail', 'reservation-confirm'], true),
-                fn($query) => $query->where('requires_reservation', true)
+                fn ($query) => $query->where('requires_reservation', true)
             )
             ->orderBy('sort_order')
             ->orderByDesc('popularity')
             ->get()
-            ->map(fn(Experience $experience) => [
+            ->map(fn (Experience $experience) => [
                 'id' => $experience->id,
                 'name' => $experience->name,
                 'description' => $experience->description,
@@ -193,7 +201,7 @@ class PublicSiteController extends Controller
             ->map(function (NearbyInformationItem $item) {
                 $variants = $item->variants ?? [];
                 $imageUrl = $item->image_path
-                    ? asset('storage/' . $item->image_path)
+                    ? asset('storage/'.$item->image_path)
                     : null;
 
                 return [
@@ -210,7 +218,7 @@ class PublicSiteController extends Controller
                     'icon' => $item->icon,
                     'imageUrl' => $imageUrl,
                     'imageSrcSet' => collect($variants)
-                        ->map(fn(string $path, string $width) => asset('storage/' . $path) . ' ' . $width . 'w')
+                        ->map(fn (string $path, string $width) => asset('storage/'.$path).' '.$width.'w')
                         ->implode(', ') ?: null,
                     'imageSizes' => $imageUrl
                         ? '(max-width: 640px) 100vw, (max-width: 1024px) 80vw, 1440px'
@@ -222,7 +230,7 @@ class PublicSiteController extends Controller
 
     private function fixedPage(string $page): ?array
     {
-        if (!in_array($page, ['terms', 'privacy'], true)) {
+        if (! in_array($page, ['terms', 'privacy'], true)) {
             return null;
         }
 
@@ -243,7 +251,7 @@ class PublicSiteController extends Controller
             ->whereDate('date', '>=', today())
             ->orderBy('date')
             ->get()
-            ->mapWithKeys(fn(Availability $availability) => [
+            ->mapWithKeys(fn (Availability $availability) => [
                 $availability->date->toDateString() => $availability->toArray(),
             ]);
 
@@ -264,6 +272,23 @@ class PublicSiteController extends Controller
                         'updated_at' => $availability[$dateString]['updated_at'] ?? null,
                     ];
                 }
+            });
+
+        DayUseReservation::query()
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->whereDate('use_date', '>=', today())
+            ->get()
+            ->each(function (DayUseReservation $reservation) use ($availability) {
+                $dateString = $reservation->use_date->toDateString();
+                $availability[$dateString] = [
+                    'id' => $availability[$dateString]['id'] ?? null,
+                    'date' => $dateString,
+                    'status' => 'booked',
+                    'note' => '時間貸し予約済み',
+                    'source' => 'day_use_reservation',
+                    'created_at' => $availability[$dateString]['created_at'] ?? null,
+                    'updated_at' => $availability[$dateString]['updated_at'] ?? null,
+                ];
             });
 
         return $availability

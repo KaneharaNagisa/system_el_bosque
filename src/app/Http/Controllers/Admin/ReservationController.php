@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Availability;
 use App\Models\Billing;
+use App\Models\DayUseReservation;
+use App\Models\Experience;
 use App\Models\PriceAdjustment;
 use App\Models\PricingSetting;
 use App\Models\Reservation;
@@ -36,87 +38,95 @@ class ReservationController extends Controller
                 $breakdown = $r->billing?->breakdown ?? [];
 
                 return [
-                    'id'           => 'RSV-' . str_pad($r->id, 3, '0', STR_PAD_LEFT),
-                    'dbId'         => $r->id,
-                    'memberId'     => 'MBR-' . str_pad($r->user_id, 3, '0', STR_PAD_LEFT),
-                    'memberName'   => $r->user->nickname ?? '−',
-                    'memberEmail'  => $r->user->email ?? '−',
-                    'memberPhone'  => $r->user->phone ?? '−',
-                    'checkIn'      => $r->check_in->format('Y-m-d'),
-                    'checkOut'     => $r->check_out->format('Y-m-d'),
-                    'nights'       => $r->check_in->diffInDays($r->check_out),
-                    'guests'       => $r->guests,
-                    'hasPet'       => $r->has_pet,
-                    'petBreed'     => $r->pet_breed,
-                    'supportFee'   => $r->support_fee,
-                    'experiences'  => $r->experiences ?? [],
-                    'breakdown'    => $breakdown,
-                    'status'       => $r->status,
-                    'payment'      => $r->billing?->status ?? 'unpaid',
-                    'totalAmount'  => $r->billing?->amount ?? 0,
-                    'note'         => $r->note,
-                    'createdAt'    => $r->created_at->format('Y-m-d'),
+                    'id' => 'RSV-'.str_pad($r->id, 3, '0', STR_PAD_LEFT),
+                    'dbId' => $r->id,
+                    'memberId' => 'MBR-'.str_pad($r->user_id, 3, '0', STR_PAD_LEFT),
+                    'memberName' => $r->user->nickname ?? '−',
+                    'memberEmail' => $r->user->email ?? '−',
+                    'memberPhone' => $r->user->phone ?? '−',
+                    'checkIn' => $r->check_in->format('Y-m-d'),
+                    'checkOut' => $r->check_out->format('Y-m-d'),
+                    'nights' => $r->check_in->diffInDays($r->check_out),
+                    'guests' => $r->guests,
+                    'hasPet' => $r->has_pet,
+                    'petBreed' => $r->pet_breed,
+                    'supportFee' => $r->support_fee,
+                    'experiences' => $r->experiences ?? [],
+                    'breakdown' => $breakdown,
+                    'status' => $r->status,
+                    'payment' => $r->billing?->status ?? 'unpaid',
+                    'totalAmount' => $r->billing?->amount ?? 0,
+                    'note' => $r->note,
+                    'createdAt' => $r->created_at->format('Y-m-d'),
                 ];
             });
 
         $priceAdjustmentRules = PriceAdjustment::orderBy('created_at')
             ->get()
-            ->map(fn($r) => [
-                'id'                  => 'ADJ-' . str_pad($r->id, 3, '0', STR_PAD_LEFT),
-                'dbId'                => $r->id,
-                'name'                => $r->name,
-                'discountPercent'     => $r->discount_percent,
-                'hasPeriod'           => $r->has_period,
-                'periodStart'         => $r->period_start?->format('Y-m-d') ?? '',
-                'periodEnd'           => $r->period_end?->format('Y-m-d') ?? '',
-                'hasGuestRange'       => $r->has_guest_range,
-                'guestMin'            => $r->guest_min,
-                'guestMax'            => $r->guest_max,
+            ->map(fn ($r) => [
+                'id' => 'ADJ-'.str_pad($r->id, 3, '0', STR_PAD_LEFT),
+                'dbId' => $r->id,
+                'name' => $r->name,
+                'discountPercent' => $r->discount_percent,
+                'hasPeriod' => $r->has_period,
+                'periodStart' => $r->period_start?->format('Y-m-d') ?? '',
+                'periodEnd' => $r->period_end?->format('Y-m-d') ?? '',
+                'hasGuestRange' => $r->has_guest_range,
+                'guestMin' => $r->guest_min,
+                'guestMax' => $r->guest_max,
                 'noExperienceOptions' => $r->no_experience_options,
-                'noSupportPlan'       => $r->no_support_plan,
-                'status'              => $r->status,
+                'noSupportPlan' => $r->no_support_plan,
+                'status' => $r->status,
             ]);
 
         $members = User::orderBy('nickname')
             ->get()
-            ->map(fn($u) => [
-                'id'            => 'MBR-' . str_pad($u->id, 3, '0', STR_PAD_LEFT),
-                'dbId'          => $u->id,
-                'nickname'      => $u->nickname ?? '',
-                'email'         => $u->email,
-                'phone'         => $u->phone ?? '',
-                'joinedAt'      => $u->created_at->format('Y-m-d'),
-                'totalStays'    => $u->reservations()->count(),
+            ->map(fn ($u) => [
+                'id' => 'MBR-'.str_pad($u->id, 3, '0', STR_PAD_LEFT),
+                'dbId' => $u->id,
+                'nickname' => $u->nickname ?? '',
+                'email' => $u->email,
+                'phone' => $u->phone ?? '',
+                'joinedAt' => $u->created_at->format('Y-m-d'),
+                'totalStays' => $u->reservations()->count(),
             ]);
 
         $availabilities = Availability::orderBy('date')
             ->get()
-            ->mapWithKeys(fn($a) => [
+            ->mapWithKeys(fn ($a) => [
                 $a->date->format('Y-m-d') => $a->status,
             ]);
 
         $bookedDates = Reservation::whereIn('status', ['pending', 'confirmed'])
             ->get()
             ->flatMap(
-                fn($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))
-                    ->map(fn($i) => $r->check_in->copy()->addDays($i)->format('Y-m-d'))
+                fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))
+                    ->map(fn ($i) => $r->check_in->copy()->addDays($i)->format('Y-m-d'))
+            )
+            ->unique()
+            ->values()
+            ->merge(
+                DayUseReservation::query()
+                    ->whereIn('status', ['pending', 'confirmed'])
+                    ->get()
+                    ->map(fn (DayUseReservation $reservation) => $reservation->use_date->toDateString())
             )
             ->unique()
             ->values()
             ->all();
 
-        $experiences = \App\Models\Experience::where('is_active', true)
+        $experiences = Experience::where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(fn($e) => [
-                'label'       => $e->name,
-                'seasonTag'   => $e->season_tag ?? '通年',
+            ->map(fn ($e) => [
+                'label' => $e->name,
+                'seasonTag' => $e->season_tag ?? '通年',
                 'periodStart' => $e->period_start,
-                'periodEnd'   => $e->period_end,
-                'price'       => $e->price,
-                'priceNote'   => $e->price_note,
+                'periodEnd' => $e->period_end,
+                'price' => $e->price,
+                'priceNote' => $e->price_note,
                 'pricingType' => $e->pricing_type ?? 'per_group',
-                'period'      => $e->period,
+                'period' => $e->period,
             ]);
 
         $pricingSetting = $pricingSetting->toFrontend();
@@ -140,29 +150,31 @@ class ReservationController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
-            'member_db_id'     => ['required', 'integer', 'exists:users,id'],
-            'check_in'         => ['required', 'date'],
-            'check_out'        => ['required', 'date', 'after:check_in'],
-            'guests'           => ['required', 'integer', 'min:1', 'max:10'],
-            'has_pet'          => ['required', 'in:none,small1,small2,large1,large2'],
-            'pet_breed'        => ['nullable', 'string', 'max:100'],
-            'support_fee'      => ['required', 'boolean'],
-            'experiences'      => ['nullable', 'array'],
-            'status'           => ['required', 'in:confirmed,cancelled,noshow'],
-            'payment'          => ['required', 'in:paid,unpaid,refunded'],
-            'note'             => ['nullable', 'string', 'max:1000'],
-            'adjustment'       => ['nullable', 'integer'],
-            'adjustment_note'  => ['nullable', 'string', 'max:255'],
+            'member_db_id' => ['required', 'integer', 'exists:users,id'],
+            'check_in' => ['required', 'date'],
+            'check_out' => ['required', 'date', 'after:check_in'],
+            'guests' => ['required', 'integer', 'min:1', 'max:10'],
+            'has_pet' => ['required', 'in:none,small1,small2,large1,large2'],
+            'pet_breed' => ['nullable', 'string', 'max:100'],
+            'support_fee' => ['required', 'boolean'],
+            'experiences' => ['nullable', 'array'],
+            'status' => ['required', 'in:confirmed,cancelled,noshow'],
+            'payment' => ['required', 'in:paid,unpaid,refunded'],
+            'note' => ['nullable', 'string', 'max:1000'],
+            'adjustment' => ['nullable', 'integer'],
+            'adjustment_note' => ['nullable', 'string', 'max:255'],
             'adjustment_rule_id' => ['nullable', 'string', 'max:20'],
-            'pet_fee'          => ['required', 'integer'],
+            'pet_fee' => ['required', 'integer'],
             'support_fee_amount' => ['required', 'integer'],
             'transfer_surcharge' => ['required', 'integer'],
             'experiences_total' => ['required', 'integer'],
-            'deposit'          => ['required', 'integer'],
+            'deposit' => ['required', 'integer'],
         ]);
 
         $reservation = DB::transaction(function () use ($request) {
             Availability::query()->lockForUpdate()->get();
+            DayUseReservation::query()->lockForUpdate()->get();
+            Reservation::query()->lockForUpdate()->get();
 
             $hasOverlap = Reservation::query()
                 ->whereIn('status', ['pending', 'confirmed'])
@@ -176,42 +188,54 @@ class ReservationController extends Controller
                 ]);
             }
 
+            $hasDayUseOverlap = DayUseReservation::query()
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereDate('use_date', '>=', $request->check_in)
+                ->whereDate('use_date', '<', $request->check_out)
+                ->exists();
+
+            if ($hasDayUseOverlap) {
+                throw ValidationException::withMessages([
+                    'check_in' => '選択された日程に時間貸し予約が入っているため予約できません。',
+                ]);
+            }
+
             return Reservation::create([
-                'reservation_code' => 'RSV-' . strtoupper(Str::random(8)),
-                'user_id'          => $request->member_db_id,
-                'check_in'         => $request->check_in,
-                'check_out'        => $request->check_out,
-                'guests'           => $request->guests,
-                'has_pet'          => $request->has_pet,
-                'pet_breed'        => $request->pet_breed,
-                'support_fee'      => $request->support_fee,
-                'experiences'      => $request->experiences ?? [],
-                'status'           => $request->status,
-                'note'             => $request->note,
+                'reservation_code' => 'RSV-'.strtoupper(Str::random(8)),
+                'user_id' => $request->member_db_id,
+                'check_in' => $request->check_in,
+                'check_out' => $request->check_out,
+                'guests' => $request->guests,
+                'has_pet' => $request->has_pet,
+                'pet_breed' => $request->pet_breed,
+                'support_fee' => $request->support_fee,
+                'experiences' => $request->experiences ?? [],
+                'status' => $request->status,
+                'note' => $request->note,
             ]);
         });
 
         $pricingSetting = PricingSetting::current();
         $breakdown = $pricingSetting->priceBreakdown($reservation, [
-            'petFee'            => $request->pet_fee,
-            'supportFee'        => $request->support_fee_amount,
+            'petFee' => $request->pet_fee,
+            'supportFee' => $request->support_fee_amount,
             'transferSurcharge' => $request->transfer_surcharge,
-            'experiencesTotal'  => $request->experiences_total,
-            'deposit'           => $request->deposit,
+            'experiencesTotal' => $request->experiences_total,
+            'deposit' => $request->deposit,
         ]);
         if ($request->adjustment) {
-            $breakdown['adjustment']       = $request->adjustment;
-            $breakdown['adjustmentNote']   = $request->adjustment_note ?? null;
+            $breakdown['adjustment'] = $request->adjustment;
+            $breakdown['adjustmentNote'] = $request->adjustment_note ?? null;
             $breakdown['adjustmentRuleId'] = $request->adjustment_rule_id ?? null;
         }
 
         $billing = Billing::create([
-            'billing_code'   => 'BIL-' . strtoupper(Str::random(8)),
+            'billing_code' => 'BIL-'.strtoupper(Str::random(8)),
             'reservation_id' => $reservation->id,
-            'amount'         => max(0, $pricingSetting->totalForBreakdown($breakdown)),
-            'breakdown'      => $breakdown,
-            'status'         => $request->payment,
-            'due_date'       => $request->check_in,
+            'amount' => max(0, $pricingSetting->totalForBreakdown($breakdown)),
+            'breakdown' => $breakdown,
+            'status' => $request->payment,
+            'due_date' => $request->check_in,
         ]);
 
         if ($request->payment === 'paid') {
@@ -231,6 +255,20 @@ class ReservationController extends Controller
 
         $reservation = Reservation::findOrFail($id);
 
+        if ($request->status !== 'cancelled') {
+            $hasDayUseOverlap = DayUseReservation::query()
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereDate('use_date', '>=', $reservation->check_in)
+                ->whereDate('use_date', '<', $reservation->check_out)
+                ->exists();
+
+            if ($hasDayUseOverlap) {
+                throw ValidationException::withMessages([
+                    'status' => '選択した日程に時間貸し予約が入っているため、宿泊予約を有効にできません。',
+                ]);
+            }
+        }
+
         if ($request->status === 'cancelled') {
             app(GoogleCalendarSyncService::class)->deleteReservationEvent($reservation);
         } else {
@@ -249,7 +287,7 @@ class ReservationController extends Controller
         ]);
 
         $reservation = Reservation::with('billing')->findOrFail($id);
-        if (!$reservation->billing) {
+        if (! $reservation->billing) {
             return back()->with('error', '請求データが存在しません');
         }
 
@@ -287,28 +325,28 @@ class ReservationController extends Controller
     public function updateAdjustment(Request $request, int $id): RedirectResponse
     {
         $request->validate([
-            'adjustment'         => ['required', 'integer'],
-            'adjustment_note'    => ['nullable', 'string', 'max:255'],
+            'adjustment' => ['required', 'integer'],
+            'adjustment_note' => ['nullable', 'string', 'max:255'],
             'adjustment_rule_id' => ['nullable', 'string', 'max:20'],
         ]);
 
         $reservation = Reservation::with('billing')->findOrFail($id);
-        $billing     = $reservation->billing;
-        if (!$billing) {
+        $billing = $reservation->billing;
+        if (! $billing) {
             return back()->with('error', '請求データが存在しません');
         }
 
         $breakdown = $billing->breakdown ?? [];
-        $prevAdj   = $breakdown['adjustment'] ?? 0;
-        $newAdj    = (int) $request->adjustment;
+        $prevAdj = $breakdown['adjustment'] ?? 0;
+        $newAdj = (int) $request->adjustment;
 
-        $breakdown['adjustment']       = $newAdj !== 0 ? $newAdj : null;
-        $breakdown['adjustmentNote']   = ($newAdj !== 0 && $request->adjustment_note) ? $request->adjustment_note : null;
+        $breakdown['adjustment'] = $newAdj !== 0 ? $newAdj : null;
+        $breakdown['adjustmentNote'] = ($newAdj !== 0 && $request->adjustment_note) ? $request->adjustment_note : null;
         $breakdown['adjustmentRuleId'] = ($newAdj !== 0 && $request->adjustment_rule_id) ? $request->adjustment_rule_id : null;
 
         $billing->update([
             'breakdown' => $breakdown,
-            'amount'    => max(0, $billing->amount - $prevAdj + $newAdj),
+            'amount' => max(0, $billing->amount - $prevAdj + $newAdj),
         ]);
 
         return back()->with('message', '料金調整を保存しました');

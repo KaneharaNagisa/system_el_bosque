@@ -1,4 +1,4 @@
-import { usePage } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { Link } from "../router";
@@ -6,18 +6,21 @@ import "../../../css/dayuse.css";
 
 const defaultPlans = [
     {
+        key: "morning",
         name: "午前プラン",
         time: "9:00 〜 12:00（3時間）",
         tickets: 1,
         price: "2,000円",
     },
     {
+        key: "afternoon",
         name: "午後プラン",
         time: "13:00 〜 16:00（3時間）",
         tickets: 1,
         price: "2,000円",
     },
     {
+        key: "full_day",
         name: "1日ゆったりプラン",
         time: "9:00 〜 16:00（7時間）",
         tickets: 2,
@@ -27,6 +30,7 @@ const defaultPlans = [
 
 type DayUseProps = {
     dayUseIsLodgingBooked?: boolean;
+    dayUseIsBooked?: boolean;
     dayUseSetting?: {
         morningTicketCount: number;
         afternoonTicketCount: number;
@@ -47,6 +51,7 @@ type DayUseProps = {
 export function DayUse() {
     const {
         dayUseIsLodgingBooked = false,
+        dayUseIsBooked = false,
         dayUseSetting,
         images = {},
         news = [],
@@ -74,7 +79,8 @@ export function DayUse() {
         day: "numeric",
         weekday: "short",
     }).format(today);
-    const bookingUnavailable = isWinter || dayUseIsLodgingBooked;
+    const bookingUnavailable =
+        isWinter || dayUseIsLodgingBooked || dayUseIsBooked;
     const ticketUnitPrice = dayUseSetting?.ticketUnitPrice ?? 2000;
     const plans = defaultPlans.map((plan) => {
         const tickets =
@@ -90,6 +96,14 @@ export function DayUse() {
             price: `${price.toLocaleString("ja-JP")}円`,
         };
     });
+    const selectPlan = (plan: (typeof plans)[number]) => {
+        if (isLoggedIn) {
+            router.visit(`/dayuse/reservation?plan=${plan.key}`);
+            return;
+        }
+
+        setSelectedPlan(plan);
+    };
 
     return (
         <div className="dayuse-page">
@@ -163,22 +177,27 @@ export function DayUse() {
                                 </div>
                                 <span
                                     className={
-                                        dayUseIsLodgingBooked
+                                        dayUseIsLodgingBooked ||
+                                        dayUseIsBooked
                                             ? "dayuse-status-pill is-unavailable"
                                             : "dayuse-status-pill"
                                     }
                                 >
                                     {dayUseIsLodgingBooked
                                         ? "本日 宿泊予約あり"
-                                        : "● 本日予約受付中"}
+                                        : dayUseIsBooked
+                                          ? "本日 時間貸し予約あり"
+                                          : "● 本日予約受付中"}
                                 </span>
                             </div>
 
-                            {dayUseIsLodgingBooked ? (
+                            {dayUseIsLodgingBooked || dayUseIsBooked ? (
                                 <div className="dayuse-winter-card dayuse-booked-card">
                                     <h3>本日は時間貸しをご利用いただけません</h3>
                                     <p>
-                                        本日は宿泊予約が入っているため、時間貸し枠はすべて停止しています。
+                                        {dayUseIsLodgingBooked
+                                            ? "本日は宿泊予約が入っているため、時間貸し枠はすべて停止しています。"
+                                            : "本日はすでに時間貸し予約が入っているため、追加予約はできません。"}
                                     </p>
                                 </div>
                             ) : (
@@ -239,7 +258,7 @@ export function DayUse() {
                                                     type="button"
                                                     className="dayuse-button dayuse-button-primary"
                                                     onClick={() =>
-                                                        setSelectedPlan(plan)
+                                                        selectPlan(plan)
                                                     }
                                                 >
                                                     この時間で予約する
@@ -357,7 +376,9 @@ export function DayUse() {
                 </Link>
             </nav>
 
-            {selectedPlan && !bookingUnavailable && (
+            {selectedPlan &&
+                !bookingUnavailable &&
+                !isLoggedIn && (
                 <div
                     className="dayuse-modal-overlay"
                     role="dialog"

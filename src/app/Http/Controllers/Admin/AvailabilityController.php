@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Availability;
+use App\Models\DayUseReservation;
 use App\Models\Reservation;
 use App\Services\GoogleCalendarSyncService;
 use Carbon\CarbonImmutable;
@@ -20,7 +21,7 @@ class AvailabilityController extends Controller
     {
         $availabilities = Availability::orderBy('date')
             ->get()
-            ->mapWithKeys(fn($a) => [
+            ->mapWithKeys(fn ($a) => [
                 $a->date->format('Y-m-d') => $a->status,
             ]);
 
@@ -28,24 +29,43 @@ class AvailabilityController extends Controller
             ->whereIn('status', ['pending', 'confirmed'])
             ->get()
             ->flatMap(
-                fn($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))
-                    ->map(fn($i) => [
+                fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))
+                    ->map(fn ($i) => [
                         'date' => $r->check_in->addDays($i)->format('Y-m-d'),
                         'info' => [
-                            'id'         => 'RSV-' . str_pad($r->id, 3, '0', STR_PAD_LEFT),
-                            'guestName'  => $r->user->name,
+                            'id' => 'RSV-'.str_pad($r->id, 3, '0', STR_PAD_LEFT),
+                            'guestName' => $r->user->name,
                             'guestCount' => $r->guests,
-                            'checkIn'    => $r->check_in->format('Y-m-d'),
-                            'checkOut'   => $r->check_out->format('Y-m-d'),
-                            'phone'      => $r->user->phone,
-                            'status'     => $r->status,
+                            'checkIn' => $r->check_in->format('Y-m-d'),
+                            'checkOut' => $r->check_out->format('Y-m-d'),
+                            'phone' => $r->user->phone,
+                            'status' => $r->status,
+                            'reservationType' => 'lodging',
+                            'databaseId' => $r->id,
                         ],
                     ])
             )
-            ->mapWithKeys(fn($item) => [$item['date'] => $item['info']]);
+            ->mapWithKeys(fn ($item) => [$item['date'] => $item['info']]);
+
+        DayUseReservation::with('user')
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->get()
+            ->each(function (DayUseReservation $reservation) use ($bookedReservations) {
+                $bookedReservations[$reservation->use_date->toDateString()] = [
+                    'id' => $reservation->reservation_code,
+                    'guestName' => $reservation->guest_name,
+                    'guestCount' => 0,
+                    'checkIn' => $reservation->use_date->toDateString(),
+                    'checkOut' => $reservation->use_date->toDateString(),
+                    'phone' => $reservation->guest_phone,
+                    'status' => $reservation->status,
+                    'reservationType' => 'dayuse',
+                    'databaseId' => $reservation->id,
+                ];
+            });
 
         return Inertia::render('Admin/Availability', [
-            'availabilities'     => $availabilities,
+            'availabilities' => $availabilities,
             'bookedReservations' => $bookedReservations,
         ]);
     }
@@ -53,7 +73,7 @@ class AvailabilityController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $request->validate([
-            'date'   => ['required', 'date'],
+            'date' => ['required', 'date'],
             'status' => ['required', 'in:available,booked,cleaning,closed,offseason,manual_blocked'],
         ]);
 
@@ -82,8 +102,8 @@ class AvailabilityController extends Controller
             );
 
             $conflictedDates = $calendar->lastConflictDates();
-            if (!empty($conflictedDates)) {
-                return back()->with('warning', 'Googleカレンダーの予定が既存予約と重複しています: ' . implode(', ', $conflictedDates) . '。管理者へ通知しました。')->with('message', "Googleカレンダーを同期し、{$count}日を確認しました");
+            if (! empty($conflictedDates)) {
+                return back()->with('warning', 'Googleカレンダーの予定が既存予約と重複しています: '.implode(', ', $conflictedDates).'。管理者へ通知しました。')->with('message', "Googleカレンダーを同期し、{$count}日を確認しました");
             }
         } catch (Throwable $exception) {
             Log::error('Google Calendar sync failed', ['exception' => $exception]);

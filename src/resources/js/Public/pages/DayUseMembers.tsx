@@ -1,4 +1,4 @@
-import { usePage } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import {
     useState,
     type CSSProperties,
@@ -118,6 +118,89 @@ export function DayUseLogin() {
                 >
                     会員登録へ進む
                 </Link>
+            </div>
+        </DayUseAccountShell>
+    );
+}
+
+export function DayUseReservation() {
+    const { reservationPlan, dayUseSetting, errors = {} } = usePage<{
+        reservationPlan: "morning" | "afternoon" | "full_day";
+        dayUseSetting?: {
+            morningTicketCount: number;
+            afternoonTicketCount: number;
+            fullDayTicketCount: number;
+        };
+        errors?: Record<string, string>;
+    }>().props;
+    const plan = {
+        morning: {
+            name: "午前プラン",
+            time: "9:00〜12:00",
+            tickets: dayUseSetting?.morningTicketCount ?? 1,
+        },
+        afternoon: {
+            name: "午後プラン",
+            time: "13:00〜16:00",
+            tickets: dayUseSetting?.afternoonTicketCount ?? 1,
+        },
+        full_day: {
+            name: "1日ゆったりプラン",
+            time: "9:00〜16:00",
+            tickets: dayUseSetting?.fullDayTicketCount ?? 2,
+        },
+    }[reservationPlan];
+    const dateLabel = new Intl.DateTimeFormat("ja-JP", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        weekday: "short",
+    }).format(new Date());
+
+    return (
+        <DayUseAccountShell
+            title="時間貸し予約"
+            subtitle="選択した時間帯と本日の利用内容をご確認ください。"
+        >
+            <section className="dayuse-account-card">
+                <span className="dayuse-step-label">予約内容</span>
+                <h2>{plan.name}</h2>
+                <dl className="dayuse-profile-list">
+                    <div>
+                        <dt>利用日</dt>
+                        <dd>{dateLabel}</dd>
+                    </div>
+                    <div>
+                        <dt>利用時間</dt>
+                        <dd>{plan.time}</dd>
+                    </div>
+                    <div>
+                        <dt>必要回数券</dt>
+                        <dd>{plan.tickets}枚（初回利用は無料）</dd>
+                    </div>
+                </dl>
+            </section>
+            {errors.plan && (
+                <p className="dayuse-account-error">{errors.plan}</p>
+            )}
+            <div className="dayuse-reservation-actions">
+                <Link
+                    to="/dayuse"
+                    className="dayuse-button dayuse-button-outline"
+                >
+                    プランを選び直す
+                </Link>
+                <button
+                    type="button"
+                    className="dayuse-button dayuse-button-primary"
+                    onClick={() =>
+                        router.post("/dayuse/reservations", {
+                            plan: reservationPlan,
+                        })
+                    }
+                >
+                    予約を確定する
+                </button>
             </div>
         </DayUseAccountShell>
     );
