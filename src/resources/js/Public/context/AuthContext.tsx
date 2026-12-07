@@ -72,9 +72,11 @@ const defaultAuthContext: AuthContextType = {
 const AuthContext = createContext<AuthContextType>(defaultAuthContext);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const { auth } = usePage<{
+    const { auth, page } = usePage<{
         auth?: { user: UserProfile | null };
+        page?: string;
     }>().props;
+    const isDayUse = page?.startsWith("dayuse") ?? false;
     const login: AuthContextType["login"] = (
         email,
         password,
@@ -82,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         onError,
     ) => {
         router.post(
-            "/login",
+            isDayUse ? "/dayuse/login" : "/login",
             { email, password, redirect },
             {
                 onError: (errors) =>
@@ -92,14 +94,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
         );
     };
-    const logout = () => router.post("/logout");
+    const logout = () =>
+        router.post(isDayUse ? "/dayuse/logout" : "/logout");
     const sendRegistrationEmail: AuthContextType["sendRegistrationEmail"] = (
         email,
         onSuccess,
         onError,
     ) => {
         router.post(
-            "/register/email",
+            isDayUse ? "/dayuse/register/email" : "/register/email",
             { email },
             {
                 preserveScroll: true,
@@ -121,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         onError,
     ) => {
         router.post(
-            "/register",
+            isDayUse ? "/dayuse/register" : "/register",
             {
                 ...profile,
                 password_confirmation: profile.password,
@@ -143,7 +146,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updates,
         onSuccess,
     ) => {
-        router.patch("/mypage", updates, { preserveScroll: true, onSuccess });
+        router.patch(isDayUse ? "/dayuse/mypage" : "/mypage", updates, {
+            preserveScroll: true,
+            onSuccess,
+        });
     };
     const changePassword: AuthContextType["changePassword"] = (
         currentPassword,
@@ -152,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         onError,
     ) => {
         router.patch(
-            "/mypage/password",
+            isDayUse ? "/dayuse/mypage/password" : "/mypage/password",
             {
                 currentPassword,
                 newPassword,

@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->alias([
             'admin.auth' => \App\Http\Middleware\AdminAuthenticate::class,
+            'dayuse.auth' => \App\Http\Middleware\DayUseAuthenticate::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

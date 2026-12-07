@@ -88,7 +88,7 @@ export function DayUse() {
                     <span>時間貸しカフェ</span>
                 </a>
                 <Link
-                    to={isLoggedIn ? "/mypage" : "/login?redirect=/dayuse"}
+                    to={isLoggedIn ? "/dayuse/mypage" : "/dayuse/login"}
                     className="dayuse-header-button"
                 >
                     {isLoggedIn ? "マイページ" : "ログイン / 登録"}
@@ -336,7 +336,7 @@ export function DayUse() {
                 <a href="#contact">
                     <span>💬</span>お問合せ
                 </a>
-                <Link to={isLoggedIn ? "/mypage" : "/login?redirect=/dayuse"}>
+                <Link to={isLoggedIn ? "/dayuse/mypage" : "/dayuse/login"}>
                     <span>👤</span>
                     {isLoggedIn ? "マイページ" : "会員"}
                 </Link>
@@ -400,8 +400,8 @@ export function DayUse() {
                         <Link
                             to={
                                 authMode === "register"
-                                    ? "/register?redirect=/dayuse"
-                                    : "/login?redirect=/dayuse"
+                                    ? "/dayuse/register"
+                                    : "/dayuse/login"
                             }
                             className="dayuse-button dayuse-button-primary"
                         >

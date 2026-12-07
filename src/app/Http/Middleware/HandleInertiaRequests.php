@@ -4,8 +4,9 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -29,34 +30,36 @@ class HandleInertiaRequests extends Middleware
 
     public function share(Request $request): array
     {
+        $user = Auth::guard($request->is('dayuse*') ? 'dayuse' : 'web')->user();
+
         return array_merge(parent::share($request), [
             'isTestEnvironment' => config('app.env') !== 'production',
             'kpiEnabled' => config('app.kpi_enabled'),
             'auth' => [
                 'admin' => $request->session()->get('admin_user'),
-                'user' => fn() => $request->user() ? [
-                    'nickname' => $request->user()->nickname ?? '',
-                    'email' => $request->user()->email,
-                    'phone' => $request->user()->phone ?? '',
-                    'prefecture' => $request->user()->prefecture ?? '',
-                    'city' => $request->user()->city ?? '',
-                    'familyBirthYears' => $request->user()->family_birth_years ?? [],
-                    'birthDate' => $request->user()->birth_date?->format('Y-m-d') ?? '',
-                    'hasPet' => $request->user()->has_pet ?? 'none',
-                    'petBreed' => $request->user()->pet_breed ?? '',
-                    'petBreed2' => $request->user()->pet_breed2 ?? '',
-                    'hasFamily' => $request->user()->family_type ?? '',
-                    'concerns' => $request->user()->concerns ?? '',
-                    'howFound' => $request->user()->how_found ?? '',
-                    'expectations' => $request->user()->expectations ?? '',
+                'user' => fn () => $user ? [
+                    'nickname' => $user->nickname ?? '',
+                    'email' => $user->email,
+                    'phone' => $user->phone ?? '',
+                    'prefecture' => $user->prefecture ?? '',
+                    'city' => $user->city ?? '',
+                    'familyBirthYears' => $user->family_birth_years ?? [],
+                    'birthDate' => $user->birth_date?->format('Y-m-d') ?? '',
+                    'hasPet' => $user->has_pet ?? 'none',
+                    'petBreed' => $user->pet_breed ?? '',
+                    'petBreed2' => $user->pet_breed2 ?? '',
+                    'hasFamily' => $user->family_type ?? '',
+                    'concerns' => $user->concerns ?? '',
+                    'howFound' => $user->how_found ?? '',
+                    'expectations' => $user->expectations ?? '',
                 ] : null,
             ],
             'flash' => [
-                'message' => fn() => $request->session()->get('message'),
-                'error'   => fn() => $request->session()->get('error'),
-                'warning' => fn() => $request->session()->get('warning'),
-                'reservationCode' => fn() => $request->session()->get('reservationCode'),
-                'reservationComplete' => fn() => $request->session()->get('reservationComplete'),
+                'message' => fn () => $request->session()->get('message'),
+                'error' => fn () => $request->session()->get('error'),
+                'warning' => fn () => $request->session()->get('warning'),
+                'reservationCode' => fn () => $request->session()->get('reservationCode'),
+                'reservationComplete' => fn () => $request->session()->get('reservationComplete'),
             ],
         ]);
     }

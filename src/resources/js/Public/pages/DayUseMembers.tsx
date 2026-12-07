@@ -1,0 +1,903 @@
+import { usePage } from "@inertiajs/react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useAuth, type UserProfile } from "../context/AuthContext";
+import { Link } from "../router";
+import "../../../css/dayuse.css";
+
+function DayUseAccountShell({
+    title,
+    subtitle,
+    children,
+}: {
+    title: string;
+    subtitle: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="dayuse-page dayuse-account-page">
+            <header className="dayuse-header">
+                <Link to="/dayuse" className="dayuse-logo">
+                    El Bosque
+                    <span>時間貸しカフェ</span>
+                </Link>
+                <Link to="/dayuse" className="dayuse-header-button">
+                    時間貸しトップ
+                </Link>
+            </header>
+            <main>
+                <section className="dayuse-account-hero">
+                    <span>DAY USE MEMBER</span>
+                    <h1>{title}</h1>
+                    <p>{subtitle}</p>
+                </section>
+                <section className="dayuse-account-container">{children}</section>
+            </main>
+        </div>
+    );
+}
+
+export function DayUseLogin() {
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [error, setError] = useState("");
+    const { login } = useAuth();
+
+    const handleSubmit = (event: FormEvent) => {
+        event.preventDefault();
+        setError("");
+        login(email, password, "/dayuse/mypage", setError);
+    };
+
+    return (
+        <DayUseAccountShell
+            title="時間貸しログイン"
+            subtitle="宿泊サイトとは別に、時間貸し専用のログイン状態で管理します。"
+        >
+            <form className="dayuse-account-card" onSubmit={handleSubmit}>
+                <h2>会員ログイン</h2>
+                <p className="dayuse-account-intro">
+                    宿泊サイトで登録済みの会員情報も、そのままご利用いただけます。
+                </p>
+                {error && <p className="dayuse-account-error">{error}</p>}
+                <label className="dayuse-form-label">
+                    メールアドレス
+                    <input
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        autoComplete="email"
+                        required
+                    />
+                </label>
+                <label className="dayuse-form-label">
+                    パスワード
+                    <input
+                        type="password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete="current-password"
+                        required
+                    />
+                </label>
+                <button
+                    type="submit"
+                    className="dayuse-button dayuse-button-primary"
+                >
+                    ログイン
+                </button>
+            </form>
+            <div className="dayuse-account-link-card">
+                <strong>初めてのご利用ですか？</strong>
+                <p>時間貸し専用の画面から会員登録を行えます。</p>
+                <Link
+                    to="/dayuse/register"
+                    className="dayuse-button dayuse-button-caramel"
+                >
+                    会員登録へ進む
+                </Link>
+            </div>
+        </DayUseAccountShell>
+    );
+}
+
+type RegistrationProps = {
+    registration?: { email: string | null };
+};
+
+export function DayUseRegister() {
+    const { registration } = usePage<RegistrationProps>().props;
+    const verifiedEmail = registration?.email ?? "";
+    const [email, setEmail] = useState(verifiedEmail);
+    const [emailSent, setEmailSent] = useState(false);
+    const [emailError, setEmailError] = useState("");
+    const [registerError, setRegisterError] = useState("");
+    const { sendRegistrationEmail, register } = useAuth();
+    const [profile, setProfile] = useState({
+        nickname: "",
+        phone: "",
+        password: "",
+        passwordConfirm: "",
+        prefecture: "",
+        city: "",
+        birthDate: "",
+        hasPet: "none",
+        petBreed: "",
+        petBreed2: "",
+        hasFamily: "individual",
+        familyBirthYears: "",
+        concerns: "",
+        howFound: "",
+        expectations: "",
+    });
+
+    const updateProfileField = (name: keyof typeof profile, value: string) => {
+        setProfile((current) => ({ ...current, [name]: value }));
+    };
+
+    const handleEmailSubmit = (event: FormEvent) => {
+        event.preventDefault();
+        setEmailError("");
+        sendRegistrationEmail(
+            email,
+            () => setEmailSent(true),
+            (message) => setEmailError(message),
+        );
+    };
+
+    const handleProfileSubmit = (event: FormEvent) => {
+        event.preventDefault();
+        setRegisterError("");
+
+        const passwordIsValid =
+            Array.from(profile.password).length >= 8 &&
+            /[A-Z]/.test(profile.password) &&
+            /[a-z]/.test(profile.password) &&
+            /[0-9]/.test(profile.password) &&
+            /[\p{S}\p{P}]/u.test(profile.password);
+
+        if (!passwordIsValid) {
+            setRegisterError(
+                "パスワードは大文字・小文字の英字、数字、記号を含む8文字以上で入力してください。",
+            );
+            return;
+        }
+
+        if (profile.password !== profile.passwordConfirm) {
+            setRegisterError("パスワードが一致しません。");
+            return;
+        }
+
+        const userProfile: UserProfile = {
+            nickname: profile.nickname,
+            email: verifiedEmail,
+            phone: profile.phone,
+            password: profile.password,
+            birthDate: profile.birthDate,
+            prefecture: profile.prefecture,
+            city: profile.city,
+            hasPet: profile.hasPet,
+            petBreed: profile.petBreed,
+            petBreed2: profile.petBreed2 || undefined,
+            hasFamily: profile.hasFamily,
+            familyBirthYears: profile.familyBirthYears
+                .split(",")
+                .map((year) => year.trim())
+                .filter(Boolean),
+            concerns: profile.concerns,
+            howFound: profile.howFound,
+            expectations: profile.expectations,
+        };
+
+        register(
+            userProfile,
+            "/dayuse/mypage",
+            () => {},
+            (message) => setRegisterError(message),
+        );
+    };
+
+    return (
+        <DayUseAccountShell
+            title="時間貸し会員登録"
+            subtitle="宿泊会員と同じ情報を共有し、時間貸し専用のログイン状態でご利用いただけます。"
+        >
+            {!verifiedEmail ? (
+                <form
+                    className="dayuse-account-card"
+                    onSubmit={handleEmailSubmit}
+                >
+                    <span className="dayuse-step-label">STEP 1 / 2</span>
+                    <h2>メールアドレスの登録</h2>
+                    <p className="dayuse-account-intro">
+                        最初にメールアドレスをご入力ください。宿泊サイトの会員として登録済みの場合は、時間貸しログイン画面へお進みください。
+                    </p>
+                    {emailSent && (
+                        <p className="dayuse-account-success">
+                            確認メールを送信しました。メール内のURLから本登録へ進んでください。
+                        </p>
+                    )}
+                    {emailError && (
+                        <div className="dayuse-account-error">
+                            <p>{emailError}</p>
+                            <Link to="/dayuse/login">ログイン画面へ</Link>
+                        </div>
+                    )}
+                    <label className="dayuse-form-label">
+                        メールアドレス
+                        <input
+                            type="email"
+                            value={email}
+                            onChange={(event) => setEmail(event.target.value)}
+                            autoComplete="email"
+                            required
+                        />
+                    </label>
+                    <button
+                        type="submit"
+                        className="dayuse-button dayuse-button-primary"
+                    >
+                        確認メールを送信
+                    </button>
+                </form>
+            ) : (
+                <form
+                    className="dayuse-account-card"
+                    onSubmit={handleProfileSubmit}
+                >
+                    <span className="dayuse-step-label">STEP 2 / 2</span>
+                    <h2>会員情報の入力</h2>
+                    <p className="dayuse-account-intro">
+                        登録メール：<strong>{verifiedEmail}</strong>
+                    </p>
+                    {registerError && (
+                        <p className="dayuse-account-error">
+                            {registerError}
+                        </p>
+                    )}
+                    <div className="dayuse-form-grid">
+                        <label className="dayuse-form-label">
+                            ニックネーム
+                            <input
+                                value={profile.nickname}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "nickname",
+                                        event.target.value,
+                                    )
+                                }
+                                required
+                            />
+                        </label>
+                        <label className="dayuse-form-label">
+                            電話番号
+                            <input
+                                type="tel"
+                                value={profile.phone}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "phone",
+                                        event.target.value,
+                                    )
+                                }
+                                required
+                            />
+                        </label>
+                        <label className="dayuse-form-label">
+                            パスワード
+                            <input
+                                type="password"
+                                value={profile.password}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "password",
+                                        event.target.value,
+                                    )
+                                }
+                                autoComplete="new-password"
+                                required
+                            />
+                            <small>
+                                大文字・小文字の英字、数字、記号を含む8文字以上
+                            </small>
+                        </label>
+                        <label className="dayuse-form-label">
+                            パスワード（確認）
+                            <input
+                                type="password"
+                                value={profile.passwordConfirm}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "passwordConfirm",
+                                        event.target.value,
+                                    )
+                                }
+                                autoComplete="new-password"
+                                required
+                            />
+                        </label>
+                        <label className="dayuse-form-label">
+                            都道府県
+                            <input
+                                value={profile.prefecture}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "prefecture",
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                        </label>
+                        <label className="dayuse-form-label">
+                            市区町村
+                            <input
+                                value={profile.city}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "city",
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                        </label>
+                        <label className="dayuse-form-label">
+                            生年月日
+                            <input
+                                type="date"
+                                value={profile.birthDate}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "birthDate",
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                        </label>
+                        <label className="dayuse-form-label">
+                            宿泊形態
+                            <select
+                                value={profile.hasFamily}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "hasFamily",
+                                        event.target.value,
+                                    )
+                                }
+                            >
+                                <option value="individual">おひとり様</option>
+                                <option value="friends">ご友人</option>
+                                <option value="couple">カップル</option>
+                                <option value="married">ご夫婦</option>
+                                <option value="family">ご家族</option>
+                            </select>
+                        </label>
+                        {profile.hasFamily === "family" && (
+                            <label className="dayuse-form-label dayuse-form-wide">
+                                家族の生まれ年
+                                <input
+                                    placeholder="例：2010, 2013"
+                                    value={profile.familyBirthYears}
+                                    onChange={(event) =>
+                                        updateProfileField(
+                                            "familyBirthYears",
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                <small>複数ある場合はカンマで区切ってください</small>
+                            </label>
+                        )}
+                        <label className="dayuse-form-label">
+                            ペット情報
+                            <select
+                                value={profile.hasPet}
+                                onChange={(event) => {
+                                    updateProfileField(
+                                        "hasPet",
+                                        event.target.value,
+                                    );
+                                    if (event.target.value === "none") {
+                                        updateProfileField("petBreed", "");
+                                        updateProfileField("petBreed2", "");
+                                    }
+                                }}
+                            >
+                                <option value="none">ペットなし</option>
+                                <option value="small1">小型犬1頭</option>
+                                <option value="small2">小型犬2頭</option>
+                                <option value="large1">大型犬1頭</option>
+                                <option value="large2">大型犬2頭</option>
+                            </select>
+                        </label>
+                        {profile.hasPet !== "none" && (
+                            <>
+                                <label className="dayuse-form-label">
+                                    ペットの犬種
+                                    <input
+                                        value={profile.petBreed}
+                                        onChange={(event) =>
+                                            updateProfileField(
+                                                "petBreed",
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </label>
+                                {(profile.hasPet === "small2" ||
+                                    profile.hasPet === "large2") && (
+                                    <label className="dayuse-form-label">
+                                        2頭目の犬種
+                                        <input
+                                            value={profile.petBreed2}
+                                            onChange={(event) =>
+                                                updateProfileField(
+                                                    "petBreed2",
+                                                    event.target.value,
+                                                )
+                                            }
+                                        />
+                                    </label>
+                                )}
+                            </>
+                        )}
+                        <label className="dayuse-form-label">
+                            知ったきっかけ
+                            <select
+                                value={profile.howFound}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "howFound",
+                                        event.target.value,
+                                    )
+                                }
+                            >
+                                <option value="">選択してください</option>
+                                <option value="search">検索エンジン</option>
+                                <option value="sns">SNS</option>
+                                <option value="friend">知人の紹介</option>
+                                <option value="media">雑誌・テレビ</option>
+                                <option value="other">その他</option>
+                            </select>
+                        </label>
+                        <label className="dayuse-form-label dayuse-form-wide">
+                            宿泊時の懸念
+                            <textarea
+                                value={profile.concerns}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "concerns",
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                        </label>
+                        <label className="dayuse-form-label dayuse-form-wide">
+                            期待すること
+                            <textarea
+                                value={profile.expectations}
+                                onChange={(event) =>
+                                    updateProfileField(
+                                        "expectations",
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                        </label>
+                    </div>
+                    <button
+                        type="submit"
+                        className="dayuse-button dayuse-button-primary"
+                    >
+                        会員登録を完了する
+                    </button>
+                </form>
+            )}
+        </DayUseAccountShell>
+    );
+}
+
+type DayUseReservation = {
+    id: string;
+    useDate: string;
+    planLabel: string;
+    statusLabel: string;
+};
+
+export function DayUseMyPage() {
+    const { user, logout, updateProfile, changePassword } = useAuth();
+    const {
+        reservations = [],
+        flash,
+    } = usePage<{
+        reservations?: DayUseReservation[];
+        flash?: { message?: string };
+    }>().props;
+    const [editOpen, setEditOpen] = useState(false);
+    const [form, setForm] = useState({
+        phone: user?.phone ?? "",
+        prefecture: user?.prefecture ?? "",
+        city: user?.city ?? "",
+        birthDate: user?.birthDate ?? "",
+        hasPet: user?.hasPet ?? "none",
+        petBreed: user?.petBreed ?? "",
+        petBreed2: user?.petBreed2 ?? "",
+        hasFamily: user?.hasFamily ?? "individual",
+        familyBirthYears: (user?.familyBirthYears ?? []).join(", "),
+        concerns: user?.concerns ?? "",
+        howFound: user?.howFound ?? "",
+        expectations: user?.expectations ?? "",
+    });
+    const [passwords, setPasswords] = useState({
+        current: "",
+        next: "",
+        confirmation: "",
+    });
+    const [passwordError, setPasswordError] = useState("");
+
+    if (!user) {
+        return null;
+    }
+
+    const updateField = (name: keyof typeof form, value: string) => {
+        setForm((current) => ({ ...current, [name]: value }));
+    };
+
+    const saveProfile = (event: FormEvent) => {
+        event.preventDefault();
+        updateProfile(
+            {
+                phone: form.phone,
+                prefecture: form.prefecture,
+                city: form.city,
+                birthDate: form.birthDate,
+                hasPet: form.hasPet,
+                petBreed: form.petBreed,
+                petBreed2: form.petBreed2,
+                hasFamily: form.hasFamily,
+                familyBirthYears: form.familyBirthYears
+                    .split(",")
+                    .map((year) => year.trim())
+                    .filter(Boolean),
+                concerns: form.concerns,
+                howFound: form.howFound,
+                expectations: form.expectations,
+            },
+            () => setEditOpen(false),
+        );
+    };
+
+    const savePassword = (event: FormEvent) => {
+        event.preventDefault();
+        setPasswordError("");
+        if (passwords.next !== passwords.confirmation) {
+            setPasswordError("新しいパスワードが一致しません。");
+            return;
+        }
+        changePassword(
+            passwords.current,
+            passwords.next,
+            () =>
+                setPasswords({
+                    current: "",
+                    next: "",
+                    confirmation: "",
+                }),
+            () =>
+                setPasswordError(
+                    "パスワードを変更できませんでした。入力内容をご確認ください。",
+                ),
+        );
+    };
+
+    return (
+        <DayUseAccountShell
+            title="時間貸しマイページ"
+            subtitle={`${user.nickname} 様の時間貸し予約と会員情報を管理できます。`}
+        >
+            {flash?.message && (
+                <p className="dayuse-account-success">{flash.message}</p>
+            )}
+            <section className="dayuse-account-card">
+                <div className="dayuse-account-title-row">
+                    <h2>時間貸し予約履歴</h2>
+                    <span>{reservations.length}件</span>
+                </div>
+                {reservations.length > 0 ? (
+                    <div className="dayuse-reservation-list">
+                        {reservations.map((reservation) => (
+                            <article key={reservation.id}>
+                                <span>{reservation.statusLabel}</span>
+                                <h3>{reservation.useDate}</h3>
+                                <p>{reservation.planLabel}</p>
+                                <small>予約番号：{reservation.id}</small>
+                            </article>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="dayuse-account-intro">
+                        時間貸しの予約履歴はまだありません。
+                    </p>
+                )}
+            </section>
+
+            <section className="dayuse-account-card">
+                <div className="dayuse-account-title-row">
+                    <h2>会員情報</h2>
+                    <button
+                        type="button"
+                        className="dayuse-text-button"
+                        onClick={() => setEditOpen((current) => !current)}
+                    >
+                        {editOpen ? "閉じる" : "変更する"}
+                    </button>
+                </div>
+                {!editOpen ? (
+                    <dl className="dayuse-profile-list">
+                        <div>
+                            <dt>ニックネーム</dt>
+                            <dd>{user.nickname}</dd>
+                        </div>
+                        <div>
+                            <dt>メールアドレス</dt>
+                            <dd>{user.email}</dd>
+                        </div>
+                        <div>
+                            <dt>電話番号</dt>
+                            <dd>{user.phone || "未登録"}</dd>
+                        </div>
+                        <div>
+                            <dt>居住地域</dt>
+                            <dd>
+                                {[user.prefecture, user.city]
+                                    .filter(Boolean)
+                                    .join(" ") || "未登録"}
+                            </dd>
+                        </div>
+                    </dl>
+                ) : (
+                    <form onSubmit={saveProfile}>
+                        <div className="dayuse-form-grid">
+                            <label className="dayuse-form-label">
+                                電話番号
+                                <input
+                                    value={form.phone}
+                                    onChange={(event) =>
+                                        updateField(
+                                            "phone",
+                                            event.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </label>
+                            <label className="dayuse-form-label">
+                                都道府県
+                                <input
+                                    value={form.prefecture}
+                                    onChange={(event) =>
+                                        updateField(
+                                            "prefecture",
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
+                            <label className="dayuse-form-label">
+                                市区町村
+                                <input
+                                    value={form.city}
+                                    onChange={(event) =>
+                                        updateField("city", event.target.value)
+                                    }
+                                />
+                            </label>
+                            <label className="dayuse-form-label">
+                                生年月日
+                                <input
+                                    type="date"
+                                    value={form.birthDate}
+                                    onChange={(event) =>
+                                        updateField(
+                                            "birthDate",
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
+                            <label className="dayuse-form-label">
+                                宿泊形態
+                                <select
+                                    value={form.hasFamily}
+                                    onChange={(event) =>
+                                        updateField(
+                                            "hasFamily",
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="individual">おひとり様</option>
+                                    <option value="friends">ご友人</option>
+                                    <option value="couple">カップル</option>
+                                    <option value="married">ご夫婦</option>
+                                    <option value="family">ご家族</option>
+                                </select>
+                            </label>
+                            {form.hasFamily === "family" && (
+                                <label className="dayuse-form-label">
+                                    家族の生まれ年
+                                    <input
+                                        placeholder="例：2010, 2013"
+                                        value={form.familyBirthYears}
+                                        onChange={(event) =>
+                                            updateField(
+                                                "familyBirthYears",
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </label>
+                            )}
+                            <label className="dayuse-form-label">
+                                ペット情報
+                                <select
+                                    value={form.hasPet}
+                                    onChange={(event) =>
+                                        updateField("hasPet", event.target.value)
+                                    }
+                                >
+                                    <option value="none">ペットなし</option>
+                                    <option value="small1">小型犬1頭</option>
+                                    <option value="small2">小型犬2頭</option>
+                                    <option value="large1">大型犬1頭</option>
+                                    <option value="large2">大型犬2頭</option>
+                                </select>
+                            </label>
+                            {form.hasPet !== "none" && (
+                                <label className="dayuse-form-label">
+                                    ペットの犬種
+                                    <input
+                                        value={form.petBreed}
+                                        onChange={(event) =>
+                                            updateField(
+                                                "petBreed",
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </label>
+                            )}
+                            {(form.hasPet === "small2" ||
+                                form.hasPet === "large2") && (
+                                <label className="dayuse-form-label">
+                                    2頭目の犬種
+                                    <input
+                                        value={form.petBreed2}
+                                        onChange={(event) =>
+                                            updateField(
+                                                "petBreed2",
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </label>
+                            )}
+                            <label className="dayuse-form-label">
+                                知ったきっかけ
+                                <select
+                                    value={form.howFound}
+                                    onChange={(event) =>
+                                        updateField(
+                                            "howFound",
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="">選択してください</option>
+                                    <option value="search">検索エンジン</option>
+                                    <option value="sns">SNS</option>
+                                    <option value="friend">知人の紹介</option>
+                                    <option value="media">雑誌・テレビ</option>
+                                    <option value="other">その他</option>
+                                </select>
+                            </label>
+                            <label className="dayuse-form-label dayuse-form-wide">
+                                宿泊時の懸念
+                                <textarea
+                                    value={form.concerns}
+                                    onChange={(event) =>
+                                        updateField(
+                                            "concerns",
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
+                            <label className="dayuse-form-label dayuse-form-wide">
+                                期待すること
+                                <textarea
+                                    value={form.expectations}
+                                    onChange={(event) =>
+                                        updateField(
+                                            "expectations",
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
+                        </div>
+                        <button
+                            type="submit"
+                            className="dayuse-button dayuse-button-primary"
+                        >
+                            会員情報を保存
+                        </button>
+                    </form>
+                )}
+            </section>
+
+            <section className="dayuse-account-card">
+                <h2>パスワードの変更</h2>
+                {passwordError && (
+                    <p className="dayuse-account-error">{passwordError}</p>
+                )}
+                <form onSubmit={savePassword} className="dayuse-form-grid">
+                    <label className="dayuse-form-label">
+                        現在のパスワード
+                        <input
+                            type="password"
+                            value={passwords.current}
+                            onChange={(event) =>
+                                setPasswords((current) => ({
+                                    ...current,
+                                    current: event.target.value,
+                                }))
+                            }
+                            required
+                        />
+                    </label>
+                    <label className="dayuse-form-label">
+                        新しいパスワード
+                        <input
+                            type="password"
+                            value={passwords.next}
+                            onChange={(event) =>
+                                setPasswords((current) => ({
+                                    ...current,
+                                    next: event.target.value,
+                                }))
+                            }
+                            required
+                        />
+                    </label>
+                    <label className="dayuse-form-label dayuse-form-wide">
+                        新しいパスワード（確認）
+                        <input
+                            type="password"
+                            value={passwords.confirmation}
+                            onChange={(event) =>
+                                setPasswords((current) => ({
+                                    ...current,
+                                    confirmation: event.target.value,
+                                }))
+                            }
+                            required
+                        />
+                    </label>
+                    <button
+                        type="submit"
+                        className="dayuse-button dayuse-button-primary dayuse-form-wide"
+                    >
+                        パスワードを変更
+                    </button>
+                </form>
+            </section>
+
+            <button
+                type="button"
+                className="dayuse-button dayuse-button-outline"
+                onClick={logout}
+            >
+                ログアウト
+            </button>
+        </DayUseAccountShell>
+    );
+}

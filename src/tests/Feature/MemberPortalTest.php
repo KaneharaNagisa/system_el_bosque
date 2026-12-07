@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Billing;
 use App\Models\Availability;
+use App\Models\DayUseReservation;
 use App\Models\Experience;
 use App\Models\News;
 use App\Models\PendingRegistration;
@@ -517,6 +518,126 @@ class MemberPortalTest extends TestCase
                 ->component('Public/Page')
                 ->where('page', 'dayuse')
                 ->where('dayUseIsLodgingBooked', true));
+    }
+
+    public function test_dayuse_member_pages_use_a_separate_login_guard(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'web')
+            ->get('/dayuse/login')
+            ->assertOk()
+            ->assertInertia(fn(Assert $page) => $page
+                ->component('Public/Page')
+                ->where('page', 'dayuse-login')
+                ->where('auth.user', null));
+
+        $this->get('/mypage')->assertOk();
+        $this->assertAuthenticatedAs($user, 'web');
+        $this->assertGuest('dayuse');
+    }
+
+    public function test_lodging_login_page_does_not_use_dayuse_login_state(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'dayuse')
+            ->get('/login')
+            ->assertOk()
+            ->assertInertia(fn(Assert $page) => $page
+                ->component('Public/Page')
+                ->where('page', 'login')
+                ->where('auth.user', null));
+
+        $this->assertGuest('web');
+        $this->assertAuthenticatedAs($user, 'dayuse');
+    }
+
+    public function test_active_member_can_log_in_only_to_dayuse_guard(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'dayuse@example.com',
+            'password' => 'password123',
+            'status' => 'active',
+        ]);
+
+        $this->post('/dayuse/login', [
+            'email' => 'dayuse@example.com',
+            'password' => 'password123',
+            'redirect' => '/mypage',
+        ])->assertRedirect('/dayuse/mypage');
+
+        $this->assertAuthenticatedAs($user, 'dayuse');
+        $this->assertGuest('web');
+    }
+
+    public function test_dayuse_registration_authenticates_only_the_dayuse_guard(): void
+    {
+        $pendingRegistration = PendingRegistration::create([
+            'email' => 'dayuse-new@example.com',
+            'token' => Hash::make('test-token'),
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->withSession([
+            'dayuse_pending_registration_id' => $pendingRegistration->id,
+        ])->from('/dayuse/register')->post('/dayuse/register', [
+            'nickname' => '時間貸し会員',
+            'password' => 'Abcdef1!',
+            'password_confirmation' => 'Abcdef1!',
+            'phone' => '090-1234-5678',
+            'hasPet' => 'none',
+        ])->assertRedirect('/dayuse/mypage')
+            ->assertSessionHasNoErrors();
+
+        $user = User::where('email', 'dayuse-new@example.com')->firstOrFail();
+
+        $this->assertAuthenticatedAs($user, 'dayuse');
+        $this->assertGuest('web');
+    }
+
+    public function test_dayuse_logout_preserves_lodging_login_state(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'web')
+            ->actingAs($user, 'dayuse')
+            ->post('/dayuse/logout')
+            ->assertRedirect('/dayuse');
+
+        $this->assertGuest('dayuse');
+        $this->assertAuthenticatedAs($user, 'web');
+    }
+
+    public function test_dayuse_mypage_shows_only_dayuse_reservations_for_the_member(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $otherUser = User::factory()->create(['status' => 'active']);
+        $ownReservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-OWN0001',
+            'user_id' => $user->id,
+            'guest_name' => $user->nickname ?: '時間貸し会員',
+            'use_date' => today(),
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+        DayUseReservation::create([
+            'reservation_code' => 'DAY-OTHER01',
+            'user_id' => $otherUser->id,
+            'guest_name' => $otherUser->nickname ?: '別の会員',
+            'use_date' => today(),
+            'plan' => 'afternoon',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($user, 'dayuse')
+            ->get('/dayuse/mypage')
+            ->assertOk()
+            ->assertInertia(fn(Assert $page) => $page
+                ->component('Public/Page')
+                ->where('page', 'dayuse-mypage')
+                ->has('reservations', 1)
+                ->where('reservations.0.id', $ownReservation->reservation_code));
     }
 
     public function test_authenticated_news_list_includes_member_only_announcements(): void

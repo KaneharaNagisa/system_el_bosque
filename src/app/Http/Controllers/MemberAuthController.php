@@ -9,8 +9,8 @@ use App\Rules\UniqueNickname;
 use App\Support\NicknameNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -21,10 +21,13 @@ class MemberAuthController extends Controller
 {
     public function sendRegistrationEmail(Request $request): RedirectResponse
     {
+        $isDayUse = $this->isDayUse($request);
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
         ], [
-            'email.unique' => 'このメールアドレスは既に登録されています。',
+            'email.unique' => $isDayUse
+                ? 'このメールアドレスは登録済みです。時間貸しログイン画面へ進んでください。'
+                : 'このメールアドレスは既に登録されています。',
         ]);
 
         $token = Str::random(64);
@@ -38,7 +41,10 @@ class MemberAuthController extends Controller
         );
 
         Mail::to($validated['email'])->send(new RegistrationConfirmationMail(
-            route('register.verify', ['pendingRegistration' => $pendingRegistration->id, 'token' => $token]),
+            route($isDayUse ? 'dayuse.register.verify' : 'register.verify', [
+                'pendingRegistration' => $pendingRegistration->id,
+                'token' => $token,
+            ]),
             $validated['email'],
         ));
 
@@ -47,15 +53,18 @@ class MemberAuthController extends Controller
 
     public function verifyRegistrationEmail(Request $request, PendingRegistration $pendingRegistration, string $token): RedirectResponse
     {
-        if ($pendingRegistration->used_at || $pendingRegistration->expires_at->isPast() || !Hash::check($token, $pendingRegistration->token)) {
-            $request->session()->forget('pending_registration_id');
+        $isDayUse = $this->isDayUse($request);
+        $pendingRegistrationKey = $this->pendingRegistrationKey($request);
 
-            return redirect('/register?expired=1');
+        if ($pendingRegistration->used_at || $pendingRegistration->expires_at->isPast() || ! Hash::check($token, $pendingRegistration->token)) {
+            $request->session()->forget($pendingRegistrationKey);
+
+            return redirect(($isDayUse ? '/dayuse/register' : '/register').'?expired=1');
         }
 
-        $request->session()->put('pending_registration_id', $pendingRegistration->id);
+        $request->session()->put($pendingRegistrationKey, $pendingRegistration->id);
 
-        return redirect()->route('register');
+        return redirect()->route($isDayUse ? 'dayuse.register' : 'register');
     }
 
     public function register(Request $request): RedirectResponse
@@ -93,12 +102,12 @@ class MemberAuthController extends Controller
         ]);
 
         $pendingRegistration = PendingRegistration::query()
-            ->whereKey($request->session()->get('pending_registration_id'))
+            ->whereKey($request->session()->get($this->pendingRegistrationKey($request)))
             ->whereNull('used_at')
             ->where('expires_at', '>', now())
             ->first();
 
-        if (!$pendingRegistration) {
+        if (! $pendingRegistration) {
             return back()->withErrors([
                 'email' => '確認メールの有効期限が切れています。再度仮登録してください。',
             ]);
@@ -146,11 +155,13 @@ class MemberAuthController extends Controller
             ]);
         });
 
-        Auth::login($user);
+        Auth::guard($this->guardName($request))->login($user);
         $request->session()->regenerate();
-        $request->session()->forget('pending_registration_id');
+        $request->session()->forget($this->pendingRegistrationKey($request));
 
-        return back()->with('message', '会員登録が完了しました。');
+        return $this->isDayUse($request)
+            ? redirect('/dayuse/mypage')->with('message', '会員登録が完了しました。')
+            : back()->with('message', '会員登録が完了しました。');
     }
 
     public function login(Request $request): RedirectResponse
@@ -161,7 +172,9 @@ class MemberAuthController extends Controller
             'redirect' => ['nullable', 'string'],
         ]);
 
-        if (!Auth::attempt([
+        $guard = Auth::guard($this->guardName($request));
+
+        if (! $guard->attempt([
             'email' => $credentials['email'],
             'password' => $credentials['password'],
             'status' => 'active',
@@ -172,24 +185,52 @@ class MemberAuthController extends Controller
         }
 
         $request->session()->regenerate();
-        $request->user()->forceFill(['last_login_at' => now()])->save();
+        $guard->user()->forceFill(['last_login_at' => now()])->save();
 
-        return redirect()->to($this->safeRedirect($credentials['redirect'] ?? '/mypage'));
+        return redirect()->to($this->safeRedirect(
+            $credentials['redirect'] ?? ($this->isDayUse($request) ? '/dayuse/mypage' : '/mypage'),
+            $request,
+        ));
     }
 
     public function logout(Request $request): RedirectResponse
     {
-        Auth::logout();
-        $request->session()->invalidate();
+        Auth::guard($this->guardName($request))->logout();
+        $request->session()->regenerate();
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect($this->isDayUse($request) ? '/dayuse' : '/');
     }
 
-    private function safeRedirect(string $redirect): string
+    private function safeRedirect(string $redirect, Request $request): string
     {
-        return str_starts_with($redirect, '/') && !str_starts_with($redirect, '//')
-            ? $redirect
-            : '/mypage';
+        $fallback = $this->isDayUse($request) ? '/dayuse/mypage' : '/mypage';
+
+        if (! str_starts_with($redirect, '/') || str_starts_with($redirect, '//')) {
+            return $fallback;
+        }
+
+        if ($this->isDayUse($request) && ! str_starts_with($redirect, '/dayuse')) {
+            return $fallback;
+        }
+
+        return $redirect;
+    }
+
+    private function isDayUse(Request $request): bool
+    {
+        return $request->routeIs('dayuse.*');
+    }
+
+    private function guardName(Request $request): string
+    {
+        return $this->isDayUse($request) ? 'dayuse' : 'web';
+    }
+
+    private function pendingRegistrationKey(Request $request): string
+    {
+        return $this->isDayUse($request)
+            ? 'dayuse_pending_registration_id'
+            : 'pending_registration_id';
     }
 }

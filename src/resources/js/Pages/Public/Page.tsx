@@ -5,6 +5,11 @@ import { About } from "../../Public/pages/About";
 import { Area } from "../../Public/pages/Area";
 import { Contact } from "../../Public/pages/Contact";
 import { DayUse } from "../../Public/pages/DayUse";
+import {
+    DayUseLogin,
+    DayUseMyPage,
+    DayUseRegister,
+} from "../../Public/pages/DayUseMembers";
 import { Experiences } from "../../Public/pages/Experiences";
 import { FAQ } from "../../Public/pages/FAQ";
 import { Home } from "../../Public/pages/Home";
@@ -39,6 +44,9 @@ const pages = {
     register: Register,
     contact: Contact,
     dayuse: DayUse,
+    "dayuse-login": DayUseLogin,
+    "dayuse-register": DayUseRegister,
+    "dayuse-mypage": DayUseMyPage,
     mypage: MyPage,
     "reservation-history": ReservationHistory,
     "password-reset": PasswordReset,
@@ -62,6 +70,9 @@ const titles: Record<keyof typeof pages, string> = {
     register: "会員登録 | 貸別荘エルボスケ",
     contact: "お問い合わせ | 貸別荘エルボスケ",
     dayuse: "時間貸しカフェ | 貸別荘エルボスケ",
+    "dayuse-login": "時間貸しログイン | 貸別荘エルボスケ",
+    "dayuse-register": "時間貸し会員登録 | 貸別荘エルボスケ",
+    "dayuse-mypage": "時間貸しマイページ | 貸別荘エルボスケ",
     mypage: "マイページ | 貸別荘エルボスケ",
     "reservation-history": "予約履歴 | 貸別荘エルボスケ",
     "password-reset": "パスワード再設定 | 貸別荘エルボスケ",
@@ -87,7 +98,7 @@ export default function PublicPage({
                     />
                 </Head>
             )}
-            {page === "dayuse" ? (
+            {page.startsWith("dayuse") ? (
                 <CurrentPage />
             ) : (
                 <Layout>

@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PriceAdjustmentController;
 use App\Http\Controllers\Admin\PricingSettingController;
 use App\Http\Controllers\Admin\ReservationController;
+use App\Http\Controllers\DayUseMyPageController;
 use App\Http\Controllers\MemberAuthController;
 use App\Http\Controllers\MemberReservationController;
 use App\Http\Controllers\MyPageController;
@@ -36,21 +37,21 @@ Route::get('/robots.txt', function () {
     return response($content, 200, ['Content-Type' => 'text/plain']);
 });
 
-Route::get('/', fn() => app(PublicSiteController::class)->show('home'));
-Route::get('/about', fn() => app(PublicSiteController::class)->show('about'));
-Route::get('/pricing', fn() => app(PublicSiteController::class)->show('pricing'));
-Route::get('/experiences', fn() => app(PublicSiteController::class)->show('experiences'));
-Route::get('/area', fn() => app(PublicSiteController::class)->show('area'));
-Route::get('/faq', fn() => app(PublicSiteController::class)->show('faq'));
-Route::get('/news', fn() => app(PublicSiteController::class)->show('news'));
-Route::get('/terms', fn() => app(PublicSiteController::class)->show('terms'));
-Route::get('/privacy', fn() => app(PublicSiteController::class)->show('privacy'));
-Route::get('/reservation', fn() => app(PublicSiteController::class)->show('reservation'));
-Route::get('/login', fn() => auth()->check()
+Route::get('/', fn () => app(PublicSiteController::class)->show('home'));
+Route::get('/about', fn () => app(PublicSiteController::class)->show('about'));
+Route::get('/pricing', fn () => app(PublicSiteController::class)->show('pricing'));
+Route::get('/experiences', fn () => app(PublicSiteController::class)->show('experiences'));
+Route::get('/area', fn () => app(PublicSiteController::class)->show('area'));
+Route::get('/faq', fn () => app(PublicSiteController::class)->show('faq'));
+Route::get('/news', fn () => app(PublicSiteController::class)->show('news'));
+Route::get('/terms', fn () => app(PublicSiteController::class)->show('terms'));
+Route::get('/privacy', fn () => app(PublicSiteController::class)->show('privacy'));
+Route::get('/reservation', fn () => app(PublicSiteController::class)->show('reservation'));
+Route::get('/login', fn () => auth('web')->check()
     ? redirect('/mypage')
     : app(PublicSiteController::class)->show('login'))->name('login');
 Route::post('/login', [MemberAuthController::class, 'login'])->name('login.store');
-Route::get('/register', fn(Request $request) => app(PublicSiteController::class)->show('register', [
+Route::get('/register', fn (Request $request) => app(PublicSiteController::class)->show('register', [
     'registration' => [
         'email' => $request->session()->get('pending_registration_id')
             ? PendingRegistration::find($request->session()->get('pending_registration_id'))?->email
@@ -60,10 +61,34 @@ Route::get('/register', fn(Request $request) => app(PublicSiteController::class)
 Route::post('/register/email', [MemberAuthController::class, 'sendRegistrationEmail'])->name('register.email');
 Route::get('/register/verify/{pendingRegistration}/{token}', [MemberAuthController::class, 'verifyRegistrationEmail'])->name('register.verify');
 Route::post('/register', [MemberAuthController::class, 'register'])->name('register.store');
-Route::get('/contact', fn() => app(PublicSiteController::class)->show('contact'));
-Route::get('/dayuse', fn() => app(PublicSiteController::class)->show('dayuse'));
+Route::get('/contact', fn () => app(PublicSiteController::class)->show('contact'));
+Route::get('/dayuse', fn () => app(PublicSiteController::class)->show('dayuse'));
 Route::post('/contact', [PublicSiteController::class, 'contact'])->name('contact.store');
-Route::get('/password-reset', fn() => app(PublicSiteController::class)->show('password-reset'));
+Route::get('/password-reset', fn () => app(PublicSiteController::class)->show('password-reset'));
+
+Route::prefix('dayuse')->name('dayuse.')->group(function () {
+    Route::get('/login', fn () => auth('dayuse')->check()
+        ? redirect('/dayuse/mypage')
+        : app(PublicSiteController::class)->show('dayuse-login'))->name('login');
+    Route::post('/login', [MemberAuthController::class, 'login'])->name('login.store');
+    Route::get('/register', fn (Request $request) => app(PublicSiteController::class)->show('dayuse-register', [
+        'registration' => [
+            'email' => $request->session()->get('dayuse_pending_registration_id')
+                ? PendingRegistration::find($request->session()->get('dayuse_pending_registration_id'))?->email
+                : null,
+        ],
+    ]))->name('register');
+    Route::post('/register/email', [MemberAuthController::class, 'sendRegistrationEmail'])->name('register.email');
+    Route::get('/register/verify/{pendingRegistration}/{token}', [MemberAuthController::class, 'verifyRegistrationEmail'])->name('register.verify');
+    Route::post('/register', [MemberAuthController::class, 'register'])->name('register.store');
+
+    Route::middleware('dayuse.auth')->group(function () {
+        Route::get('/mypage', [DayUseMyPageController::class, 'show'])->name('mypage');
+        Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
+        Route::patch('/mypage', [MyPageController::class, 'update'])->name('mypage.update');
+        Route::patch('/mypage/password', [MyPageController::class, 'password'])->name('mypage.password');
+    });
+});
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
@@ -72,9 +97,9 @@ Route::middleware('auth')->group(function () {
     Route::patch('/mypage', [MyPageController::class, 'update'])->name('mypage.update');
     Route::patch('/mypage/password', [MyPageController::class, 'password'])->name('mypage.password');
     Route::delete('/mypage', [MyPageController::class, 'destroy'])->name('mypage.destroy');
-    Route::get('/reservation/detail', fn() => app(PublicSiteController::class)->show('reservation-detail'));
-    Route::get('/reservation/confirm', fn() => app(PublicSiteController::class)->show('reservation-confirm'));
-    Route::get('/reservation/complete', fn() => app(PublicSiteController::class)->show('reservation-complete'));
+    Route::get('/reservation/detail', fn () => app(PublicSiteController::class)->show('reservation-detail'));
+    Route::get('/reservation/confirm', fn () => app(PublicSiteController::class)->show('reservation-confirm'));
+    Route::get('/reservation/complete', fn () => app(PublicSiteController::class)->show('reservation-complete'));
     Route::post('/reservations', [MemberReservationController::class, 'store'])->name('reservations.store');
     Route::delete('/reservations/{reservation}/cancel', [MemberReservationController::class, 'cancel'])->name('reservations.cancel');
 });
