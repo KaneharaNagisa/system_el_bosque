@@ -25,6 +25,9 @@ class MemberAuthController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
         ], [
+            'email.required' => 'メールアドレスを入力してください。',
+            'email.email' => '正しい形式のメールアドレスを入力してください。',
+            'email.max' => 'メールアドレスは255文字以内で入力してください。',
             'email.unique' => $isDayUse
                 ? 'このメールアドレスは登録済みです。時間貸しログイン画面へ進んでください。'
                 : 'このメールアドレスは既に登録されています。',
@@ -99,6 +102,37 @@ class MemberAuthController extends Controller
             'howFound' => ['nullable', 'string', 'max:255'],
             'expectations' => ['nullable', 'string'],
             'redirect' => ['nullable', 'string'],
+        ], [
+            'nickname.required' => 'ニックネームを入力してください。',
+            'nickname.string' => 'ニックネームは文字で入力してください。',
+            'nickname.max' => 'ニックネームは100文字以内で入力してください。',
+            'password.required' => 'パスワードを入力してください。',
+            'password.confirmed' => 'パスワードが一致しません。',
+            'password.min' => 'パスワードは8文字以上で入力してください。',
+            'password.mixed' => 'パスワードには大文字と小文字の英字を含めてください。',
+            'password.numbers' => 'パスワードには数字を含めてください。',
+            'password.symbols' => 'パスワードには記号を含めてください。',
+            'password.regex' => 'パスワードには大文字・小文字の英字、数字、記号を含めてください。',
+            'phone.required' => '電話番号を入力してください。',
+            'phone.max' => '電話番号は20文字以内で入力してください。',
+            'prefecture.max' => '都道府県は20文字以内で入力してください。',
+            'prefecture.string' => '都道府県を正しく入力してください。',
+            'city.max' => '市区町村は50文字以内で入力してください。',
+            'city.string' => '市区町村を正しく入力してください。',
+            'birthDate.date' => '生年月日を正しい日付で入力してください。',
+            'hasPet.required' => 'ペット情報を選択してください。',
+            'hasPet.in' => 'ペット情報の選択内容が正しくありません。',
+            'petBreed.max' => '犬種は100文字以内で入力してください。',
+            'petBreed.string' => '犬種を正しく入力してください。',
+            'petBreed2.max' => '2頭目の犬種は100文字以内で入力してください。',
+            'petBreed2.string' => '2頭目の犬種を正しく入力してください。',
+            'hasFamily.in' => '利用形態の選択内容が正しくありません。',
+            'familyBirthYears.array' => '家族の生まれ年を正しく入力してください。',
+            'familyBirthYears.*.digits' => '家族の生まれ年は4桁で入力してください。',
+            'howFound.max' => '知ったきっかけは255文字以内で入力してください。',
+            'howFound.string' => '知ったきっかけを正しく入力してください。',
+            'concerns.string' => '利用時の懸念を正しく入力してください。',
+            'expectations.string' => '期待事項を正しく入力してください。',
         ]);
 
         $pendingRegistration = PendingRegistration::query()

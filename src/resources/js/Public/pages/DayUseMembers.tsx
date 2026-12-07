@@ -125,10 +125,15 @@ export function DayUseLogin() {
 
 type RegistrationProps = {
     registration?: { email: string | null };
+    errors?: Record<string, string>;
 };
 
+function DayUseRequired() {
+    return <span className="dayuse-required">必須</span>;
+}
+
 export function DayUseRegister() {
-    const { registration } = usePage<RegistrationProps>().props;
+    const { registration, errors = {} } = usePage<RegistrationProps>().props;
     const verifiedEmail = registration?.email ?? "";
     const [email, setEmail] = useState(verifiedEmail);
     const [emailSent, setEmailSent] = useState(false);
@@ -242,6 +247,7 @@ export function DayUseRegister() {
                 <form
                     className="dayuse-account-card"
                     onSubmit={handleEmailSubmit}
+                    noValidate
                 >
                     <span className="dayuse-step-label">STEP 1 / 2</span>
                     <h2>メールアドレスの登録</h2>
@@ -259,18 +265,21 @@ export function DayUseRegister() {
                             <Link to="/dayuse/login">ログイン画面へ</Link>
                         </div>
                     )}
+                    {errors.email && (
+                        <p className="dayuse-account-error">{errors.email}</p>
+                    )}
                     <label className="dayuse-form-label">
-                        メールアドレス
+                        <span>
+                            メールアドレス <DayUseRequired />
+                        </span>
                         <input
                             type="email"
                             value={email}
                             onChange={(event) => setEmail(event.target.value)}
                             autoComplete="email"
                             required
+                            aria-invalid={!!errors.email}
                         />
-                        <small>
-                            半角カタカナと小文字・全角英字は保存時に自動変換されます。
-                        </small>
                     </label>
                     <button
                         type="submit"
@@ -283,6 +292,7 @@ export function DayUseRegister() {
                 <form
                     className="dayuse-account-card"
                     onSubmit={handleProfileSubmit}
+                    noValidate
                 >
                     <span className="dayuse-step-label">STEP 2 / 2</span>
                     <h2>会員情報の入力</h2>
@@ -294,9 +304,16 @@ export function DayUseRegister() {
                             {registerError}
                         </p>
                     )}
+                    {Object.keys(errors).length > 0 && (
+                        <div className="dayuse-account-error">
+                            入力内容をご確認のうえ、もう一度お試しください。
+                        </div>
+                    )}
                     <div className="dayuse-form-grid">
                         <label className="dayuse-form-label">
-                            ニックネーム
+                            <span>
+                                ニックネーム <DayUseRequired />
+                            </span>
                             <input
                                 type="text"
                                 value={profile.nickname}
@@ -308,10 +325,17 @@ export function DayUseRegister() {
                                 }
                                 placeholder="例：たろう"
                                 required
+                                aria-invalid={!!errors.nickname}
                             />
+                            <small>
+                                半角カタカナと小文字・全角英字は保存時に自動変換されます。
+                            </small>
+                            <DayUseFieldError error={errors.nickname} />
                         </label>
                         <label className="dayuse-form-label">
-                            電話番号
+                            <span>
+                                電話番号 <DayUseRequired />
+                            </span>
                             <input
                                 type="tel"
                                 value={profile.phone}
@@ -323,10 +347,14 @@ export function DayUseRegister() {
                                 }
                                 placeholder="090-0000-0000"
                                 required
+                                aria-invalid={!!errors.phone}
                             />
+                            <DayUseFieldError error={errors.phone} />
                         </label>
                         <label className="dayuse-form-label">
-                            パスワード
+                            <span>
+                                パスワード <DayUseRequired />
+                            </span>
                             <input
                                 type="password"
                                 value={profile.password}
@@ -340,13 +368,17 @@ export function DayUseRegister() {
                                 placeholder="大文字・小文字・数字・記号を含む8文字以上"
                                 minLength={8}
                                 required
+                                aria-invalid={!!errors.password}
                             />
                             <small>
                                 大文字・小文字の英字、数字、記号を含む8文字以上
                             </small>
+                            <DayUseFieldError error={errors.password} />
                         </label>
                         <label className="dayuse-form-label">
-                            パスワード（確認）
+                            <span>
+                                パスワード（確認） <DayUseRequired />
+                            </span>
                             <input
                                 type="password"
                                 value={profile.passwordConfirm}
@@ -360,6 +392,7 @@ export function DayUseRegister() {
                                 placeholder="もう一度入力してください"
                                 minLength={8}
                                 required
+                                aria-invalid={!!errors.password_confirmation}
                             />
                             {profile.password &&
                                 profile.passwordConfirm &&
@@ -369,6 +402,9 @@ export function DayUseRegister() {
                                         パスワードが一致しません
                                     </small>
                                 )}
+                            <DayUseFieldError
+                                error={errors.password_confirmation}
+                            />
                         </label>
                         <label className="dayuse-form-label">
                             都道府県
@@ -392,6 +428,7 @@ export function DayUseRegister() {
                                     </option>
                                 ))}
                             </select>
+                            <DayUseFieldError error={errors.prefecture} />
                         </label>
                         <label className="dayuse-form-label">
                             市区町村
@@ -412,6 +449,7 @@ export function DayUseRegister() {
                                     </option>
                                 ))}
                             </select>
+                            <DayUseFieldError error={errors.city} />
                         </label>
                         <label className="dayuse-form-label">
                             生年月日
@@ -422,6 +460,7 @@ export function DayUseRegister() {
                                 }
                                 style={dayUsePickerStyle}
                             />
+                            <DayUseFieldError error={errors.birthDate} />
                         </label>
                         <label className="dayuse-form-label">
                             利用形態
@@ -442,6 +481,7 @@ export function DayUseRegister() {
                                     ご家族（お子さんあり）
                                 </option>
                             </select>
+                            <DayUseFieldError error={errors.hasFamily} />
                         </label>
                         {profile.hasFamily === "family" && (
                             <div className="dayuse-form-label dayuse-form-wide">
@@ -522,6 +562,12 @@ export function DayUseRegister() {
                                         ),
                                     )}
                                 </div>
+                                <DayUseFieldError
+                                    error={firstArrayError(
+                                        errors,
+                                        "familyBirthYears",
+                                    )}
+                                />
                                 <button
                                     type="button"
                                     className="dayuse-family-add"
@@ -557,6 +603,7 @@ export function DayUseRegister() {
                                 <option value="media">雑誌・テレビ</option>
                                 <option value="other">その他</option>
                             </select>
+                            <DayUseFieldError error={errors.howFound} />
                         </label>
                         <label className="dayuse-form-label dayuse-form-wide">
                             利用時の懸念
@@ -569,6 +616,7 @@ export function DayUseRegister() {
                                     )
                                 }
                             />
+                            <DayUseFieldError error={errors.concerns} />
                         </label>
                         <label className="dayuse-form-label dayuse-form-wide">
                             期待すること
@@ -581,6 +629,7 @@ export function DayUseRegister() {
                                     )
                                 }
                             />
+                            <DayUseFieldError error={errors.expectations} />
                         </label>
                     </div>
                     <button
@@ -607,9 +656,11 @@ export function DayUseMyPage() {
     const {
         reservations = [],
         flash,
+        errors = {},
     } = usePage<{
         reservations?: DayUseReservation[];
         flash?: { message?: string };
+        errors?: Record<string, string>;
     }>().props;
     const [editOpen, setEditOpen] = useState(false);
     const [form, setForm] = useState({
@@ -754,10 +805,24 @@ export function DayUseMyPage() {
                         </div>
                     </dl>
                 ) : (
-                    <form onSubmit={saveProfile}>
+                    <form onSubmit={saveProfile} noValidate>
+                        {Object.keys(errors).some(
+                            (key) =>
+                                ![
+                                    "currentPassword",
+                                    "newPassword",
+                                    "newPassword_confirmation",
+                                ].includes(key),
+                        ) && (
+                            <div className="dayuse-account-error">
+                                入力内容をご確認のうえ、もう一度お試しください。
+                            </div>
+                        )}
                         <div className="dayuse-form-grid">
                             <label className="dayuse-form-label">
-                                電話番号
+                                <span>
+                                    電話番号 <DayUseRequired />
+                                </span>
                                 <input
                                     value={form.phone}
                                     onChange={(event) =>
@@ -767,7 +832,9 @@ export function DayUseMyPage() {
                                         )
                                     }
                                     required
+                                    aria-invalid={!!errors.phone}
                                 />
+                                <DayUseFieldError error={errors.phone} />
                             </label>
                             <label className="dayuse-form-label">
                                 都道府県
@@ -780,6 +847,9 @@ export function DayUseMyPage() {
                                         )
                                     }
                                 />
+                                <DayUseFieldError
+                                    error={errors.prefecture}
+                                />
                             </label>
                             <label className="dayuse-form-label">
                                 市区町村
@@ -789,6 +859,7 @@ export function DayUseMyPage() {
                                         updateField("city", event.target.value)
                                     }
                                 />
+                                <DayUseFieldError error={errors.city} />
                             </label>
                             <label className="dayuse-form-label">
                                 生年月日
@@ -802,6 +873,7 @@ export function DayUseMyPage() {
                                         )
                                     }
                                 />
+                                <DayUseFieldError error={errors.birthDate} />
                             </label>
                             <label className="dayuse-form-label">
                                 利用形態
@@ -820,6 +892,9 @@ export function DayUseMyPage() {
                                     <option value="married">ご夫婦</option>
                                     <option value="family">ご家族</option>
                                 </select>
+                                <DayUseFieldError
+                                    error={errors.hasFamily}
+                                />
                             </label>
                             {form.hasFamily === "family" && (
                                 <label className="dayuse-form-label">
@@ -833,6 +908,12 @@ export function DayUseMyPage() {
                                                 event.target.value,
                                             )
                                         }
+                                    />
+                                    <DayUseFieldError
+                                        error={firstArrayError(
+                                            errors,
+                                            "familyBirthYears",
+                                        )}
                                     />
                                 </label>
                             )}
@@ -854,6 +935,7 @@ export function DayUseMyPage() {
                                     <option value="media">雑誌・テレビ</option>
                                     <option value="other">その他</option>
                                 </select>
+                                <DayUseFieldError error={errors.howFound} />
                             </label>
                             <label className="dayuse-form-label dayuse-form-wide">
                                 利用時の懸念
@@ -866,6 +948,7 @@ export function DayUseMyPage() {
                                         )
                                     }
                                 />
+                                <DayUseFieldError error={errors.concerns} />
                             </label>
                             <label className="dayuse-form-label dayuse-form-wide">
                                 期待すること
@@ -877,6 +960,9 @@ export function DayUseMyPage() {
                                             event.target.value,
                                         )
                                     }
+                                />
+                                <DayUseFieldError
+                                    error={errors.expectations}
                                 />
                             </label>
                         </div>
@@ -895,9 +981,15 @@ export function DayUseMyPage() {
                 {passwordError && (
                     <p className="dayuse-account-error">{passwordError}</p>
                 )}
-                <form onSubmit={savePassword} className="dayuse-form-grid">
+                <form
+                    onSubmit={savePassword}
+                    className="dayuse-form-grid"
+                    noValidate
+                >
                     <label className="dayuse-form-label">
-                        現在のパスワード
+                        <span>
+                            現在のパスワード <DayUseRequired />
+                        </span>
                         <input
                             type="password"
                             value={passwords.current}
@@ -908,10 +1000,14 @@ export function DayUseMyPage() {
                                 }))
                             }
                             required
+                            aria-invalid={!!errors.currentPassword}
                         />
+                        <DayUseFieldError error={errors.currentPassword} />
                     </label>
                     <label className="dayuse-form-label">
-                        新しいパスワード
+                        <span>
+                            新しいパスワード <DayUseRequired />
+                        </span>
                         <input
                             type="password"
                             value={passwords.next}
@@ -922,10 +1018,14 @@ export function DayUseMyPage() {
                                 }))
                             }
                             required
+                            aria-invalid={!!errors.newPassword}
                         />
+                        <DayUseFieldError error={errors.newPassword} />
                     </label>
                     <label className="dayuse-form-label dayuse-form-wide">
-                        新しいパスワード（確認）
+                        <span>
+                            新しいパスワード（確認） <DayUseRequired />
+                        </span>
                         <input
                             type="password"
                             value={passwords.confirmation}
@@ -936,6 +1036,10 @@ export function DayUseMyPage() {
                                 }))
                             }
                             required
+                            aria-invalid={!!errors.newPassword_confirmation}
+                        />
+                        <DayUseFieldError
+                            error={errors.newPassword_confirmation}
                         />
                     </label>
                     <button
@@ -956,4 +1060,21 @@ export function DayUseMyPage() {
             </button>
         </DayUseAccountShell>
     );
+}
+
+function DayUseFieldError({ error }: { error?: string }) {
+    if (!error) {
+        return null;
+    }
+
+    return <small className="dayuse-field-error">{error}</small>;
+}
+
+function firstArrayError(
+    errors: Record<string, string>,
+    prefix: string,
+): string | undefined {
+    return Object.entries(errors).find(([key]) =>
+        key.startsWith(`${prefix}.`),
+    )?.[1];
 }

@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Billing;
+use App\Mail\RegistrationConfirmationMail;
 use App\Models\Availability;
+use App\Models\Billing;
 use App\Models\DayUseReservation;
 use App\Models\Experience;
 use App\Models\News;
@@ -215,7 +216,7 @@ class MemberPortalTest extends TestCase
 
         $pendingRegistration = PendingRegistration::where('email', 'new-member@example.com')->firstOrFail();
 
-        Mail::assertSent(\App\Mail\RegistrationConfirmationMail::class, function ($mail) use ($pendingRegistration) {
+        Mail::assertSent(RegistrationConfirmationMail::class, function ($mail) use ($pendingRegistration) {
             return $mail->hasTo('new-member@example.com')
                 && $mail->recipientEmail === 'new-member@example.com'
                 && str_contains($mail->registrationUrl, "/register/verify/{$pendingRegistration->id}/");
@@ -457,7 +458,7 @@ class MemberPortalTest extends TestCase
 
         $this->get('/reservation')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->where('page', 'reservation')
                 ->where('availability.0.date', '2026-10-09')
@@ -490,7 +491,7 @@ class MemberPortalTest extends TestCase
 
         $this->get('/news')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->has('news', 2)
                 ->where('news.0.id', $bothNews->id)
@@ -514,7 +515,7 @@ class MemberPortalTest extends TestCase
 
         $this->get('/dayuse')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->where('page', 'dayuse')
                 ->where('dayUseIsLodgingBooked', true));
@@ -527,7 +528,7 @@ class MemberPortalTest extends TestCase
         $this->actingAs($user, 'web')
             ->get('/dayuse/login')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->where('page', 'dayuse-login')
                 ->where('auth.user', null));
@@ -544,7 +545,7 @@ class MemberPortalTest extends TestCase
         $this->actingAs($user, 'dayuse')
             ->get('/login')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->where('page', 'login')
                 ->where('auth.user', null));
@@ -596,6 +597,31 @@ class MemberPortalTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_dayuse_registration_validation_messages_are_japanese(): void
+    {
+        $pendingRegistration = PendingRegistration::create([
+            'email' => 'dayuse-validation@example.com',
+            'token' => Hash::make('test-token'),
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $response = $this->withSession([
+            'dayuse_pending_registration_id' => $pendingRegistration->id,
+        ])->from('/dayuse/register')->post('/dayuse/register', [
+            'nickname' => '',
+            'password' => '',
+            'password_confirmation' => '',
+            'phone' => '',
+            'hasPet' => 'none',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'nickname' => 'ニックネームを入力してください。',
+            'password' => 'パスワードを入力してください。',
+            'phone' => '電話番号を入力してください。',
+        ]);
+    }
+
     public function test_dayuse_logout_preserves_lodging_login_state(): void
     {
         $user = User::factory()->create(['status' => 'active']);
@@ -633,7 +659,7 @@ class MemberPortalTest extends TestCase
         $this->actingAs($user, 'dayuse')
             ->get('/dayuse/mypage')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->where('page', 'dayuse-mypage')
                 ->has('reservations', 1)
@@ -653,7 +679,7 @@ class MemberPortalTest extends TestCase
 
         $this->actingAs($user)->get('/news')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->has('news', 1)
                 ->where('news.0.id', $memberNews->id));

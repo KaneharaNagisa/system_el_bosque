@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -47,7 +46,7 @@ class MyPageController extends Controller
             ->with('billing')
             ->latest('check_in')
             ->get()
-            ->map(fn($reservation) => [
+            ->map(fn ($reservation) => [
                 'dbId' => $reservation->id,
                 'id' => $reservation->reservation_code,
                 'checkin' => $reservation->check_in->format('Y-m-d'),
@@ -84,6 +83,27 @@ class MyPageController extends Controller
             'concerns' => ['nullable', 'string'],
             'howFound' => ['nullable', 'string', 'max:255'],
             'expectations' => ['nullable', 'string'],
+        ], [
+            'phone.required' => '電話番号を入力してください。',
+            'phone.max' => '電話番号は20文字以内で入力してください。',
+            'prefecture.max' => '都道府県は20文字以内で入力してください。',
+            'prefecture.string' => '都道府県を正しく入力してください。',
+            'city.max' => '市区町村は50文字以内で入力してください。',
+            'city.string' => '市区町村を正しく入力してください。',
+            'birthDate.date' => '生年月日を正しい日付で入力してください。',
+            'hasPet.required' => 'ペット情報を選択してください。',
+            'hasPet.in' => 'ペット情報の選択内容が正しくありません。',
+            'petBreed.max' => '犬種は100文字以内で入力してください。',
+            'petBreed.string' => '犬種を正しく入力してください。',
+            'petBreed2.max' => '2頭目の犬種は100文字以内で入力してください。',
+            'petBreed2.string' => '2頭目の犬種を正しく入力してください。',
+            'hasFamily.in' => '利用形態の選択内容が正しくありません。',
+            'familyBirthYears.array' => '家族の生まれ年を正しく入力してください。',
+            'familyBirthYears.*.digits' => '家族の生まれ年は4桁で入力してください。',
+            'howFound.max' => '知ったきっかけは255文字以内で入力してください。',
+            'howFound.string' => '知ったきっかけを正しく入力してください。',
+            'concerns.string' => '利用時の懸念を正しく入力してください。',
+            'expectations.string' => '期待事項を正しく入力してください。',
         ]);
 
         $petType = match ($validated['hasPet']) {
@@ -129,6 +149,16 @@ class MyPageController extends Controller
                     'regex:/[\p{P}\p{S}]/u',
                 ]),
             ],
+        ], [
+            'currentPassword.required' => '現在のパスワードを入力してください。',
+            'currentPassword.current_password' => '現在のパスワードが正しくありません。',
+            'newPassword.required' => '新しいパスワードを入力してください。',
+            'newPassword.confirmed' => '新しいパスワードが一致しません。',
+            'newPassword.min' => '新しいパスワードは8文字以上で入力してください。',
+            'newPassword.mixed' => '新しいパスワードには大文字と小文字の英字を含めてください。',
+            'newPassword.numbers' => '新しいパスワードには数字を含めてください。',
+            'newPassword.symbols' => '新しいパスワードには記号を含めてください。',
+            'newPassword.regex' => '新しいパスワードには大文字・小文字の英字、数字、記号を含めてください。',
         ]);
 
         $request->user()->update(['password' => Hash::make($validated['newPassword'])]);
