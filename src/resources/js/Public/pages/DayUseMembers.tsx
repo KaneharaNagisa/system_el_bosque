@@ -1,8 +1,31 @@
 import { usePage } from "@inertiajs/react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+    useState,
+    type CSSProperties,
+    type FormEvent,
+    type ReactNode,
+} from "react";
+import { FaPlus, FaTrashAlt } from "react-icons/fa";
+import { normalizeNicknameInput } from "../../utils/normalizeNickname";
+import { BirthDatePicker } from "../components/BirthDatePicker";
 import { useAuth, type UserProfile } from "../context/AuthContext";
+import {
+    FAMILY_BIRTH_YEAR_OPTIONS,
+    getApproximateAge,
+} from "../data/familyBirthYears";
+import { PREFECTURES, getCities } from "../data/japanLocations";
 import { Link } from "../router";
 import "../../../css/dayuse.css";
+
+const dayUsePickerStyle: CSSProperties = {
+    width: "100%",
+    padding: "13px 14px",
+    border: "1px solid #cfc0b0",
+    borderRadius: "8px",
+    background: "#faf6f0",
+    color: "#3e2f28",
+    fontSize: "16px",
+};
 
 function DayUseAccountShell({
     title,
@@ -124,13 +147,30 @@ export function DayUseRegister() {
         petBreed: "",
         petBreed2: "",
         hasFamily: "individual",
-        familyBirthYears: "",
+        familyBirthYears: [] as string[],
         concerns: "",
         howFound: "",
         expectations: "",
     });
 
-    const updateProfileField = (name: keyof typeof profile, value: string) => {
+    const updateProfileField = (
+        name: keyof Omit<typeof profile, "familyBirthYears">,
+        value: string,
+    ) => {
+        if (name === "hasFamily") {
+            setProfile((current) => ({
+                ...current,
+                hasFamily: value,
+                familyBirthYears:
+                    value === "family"
+                        ? current.familyBirthYears.length > 0
+                            ? current.familyBirthYears
+                            : [""]
+                        : [],
+            }));
+            return;
+        }
+
         setProfile((current) => ({ ...current, [name]: value }));
     };
 
@@ -168,7 +208,7 @@ export function DayUseRegister() {
         }
 
         const userProfile: UserProfile = {
-            nickname: profile.nickname,
+            nickname: normalizeNicknameInput(profile.nickname),
             email: verifiedEmail,
             phone: profile.phone,
             password: profile.password,
@@ -179,10 +219,7 @@ export function DayUseRegister() {
             petBreed: profile.petBreed,
             petBreed2: profile.petBreed2 || undefined,
             hasFamily: profile.hasFamily,
-            familyBirthYears: profile.familyBirthYears
-                .split(",")
-                .map((year) => year.trim())
-                .filter(Boolean),
+            familyBirthYears: profile.familyBirthYears.filter(Boolean),
             concerns: profile.concerns,
             howFound: profile.howFound,
             expectations: profile.expectations,
@@ -231,6 +268,9 @@ export function DayUseRegister() {
                             autoComplete="email"
                             required
                         />
+                        <small>
+                            半角カタカナと小文字・全角英字は保存時に自動変換されます。
+                        </small>
                     </label>
                     <button
                         type="submit"
@@ -258,6 +298,7 @@ export function DayUseRegister() {
                         <label className="dayuse-form-label">
                             ニックネーム
                             <input
+                                type="text"
                                 value={profile.nickname}
                                 onChange={(event) =>
                                     updateProfileField(
@@ -265,6 +306,7 @@ export function DayUseRegister() {
                                         event.target.value,
                                     )
                                 }
+                                placeholder="例：たろう"
                                 required
                             />
                         </label>
@@ -279,6 +321,7 @@ export function DayUseRegister() {
                                         event.target.value,
                                     )
                                 }
+                                placeholder="090-0000-0000"
                                 required
                             />
                         </label>
@@ -294,6 +337,8 @@ export function DayUseRegister() {
                                     )
                                 }
                                 autoComplete="new-password"
+                                placeholder="大文字・小文字・数字・記号を含む8文字以上"
+                                minLength={8}
                                 required
                             />
                             <small>
@@ -312,24 +357,45 @@ export function DayUseRegister() {
                                     )
                                 }
                                 autoComplete="new-password"
+                                placeholder="もう一度入力してください"
+                                minLength={8}
                                 required
                             />
+                            {profile.password &&
+                                profile.passwordConfirm &&
+                                profile.password !==
+                                    profile.passwordConfirm && (
+                                    <small className="dayuse-field-error">
+                                        パスワードが一致しません
+                                    </small>
+                                )}
                         </label>
                         <label className="dayuse-form-label">
                             都道府県
-                            <input
+                            <select
                                 value={profile.prefecture}
-                                onChange={(event) =>
+                                onChange={(event) => {
                                     updateProfileField(
                                         "prefecture",
                                         event.target.value,
-                                    )
-                                }
-                            />
+                                    );
+                                    updateProfileField("city", "");
+                                }}
+                            >
+                                <option value="">選択してください</option>
+                                {PREFECTURES.map((prefecture) => (
+                                    <option
+                                        key={prefecture}
+                                        value={prefecture}
+                                    >
+                                        {prefecture}
+                                    </option>
+                                ))}
+                            </select>
                         </label>
                         <label className="dayuse-form-label">
                             市区町村
-                            <input
+                            <select
                                 value={profile.city}
                                 onChange={(event) =>
                                     updateProfileField(
@@ -337,23 +403,28 @@ export function DayUseRegister() {
                                         event.target.value,
                                     )
                                 }
-                            />
+                                disabled={!profile.prefecture}
+                            >
+                                <option value="">選択してください</option>
+                                {getCities(profile.prefecture).map((city) => (
+                                    <option key={city} value={city}>
+                                        {city}
+                                    </option>
+                                ))}
+                            </select>
                         </label>
                         <label className="dayuse-form-label">
                             生年月日
-                            <input
-                                type="date"
+                            <BirthDatePicker
                                 value={profile.birthDate}
-                                onChange={(event) =>
-                                    updateProfileField(
-                                        "birthDate",
-                                        event.target.value,
-                                    )
+                                onChange={(value) =>
+                                    updateProfileField("birthDate", value)
                                 }
+                                style={dayUsePickerStyle}
                             />
                         </label>
                         <label className="dayuse-form-label">
-                            宿泊形態
+                            利用形態
                             <select
                                 value={profile.hasFamily}
                                 onChange={(event) =>
@@ -363,81 +434,110 @@ export function DayUseRegister() {
                                     )
                                 }
                             >
-                                <option value="individual">おひとり様</option>
-                                <option value="friends">ご友人</option>
+                                <option value="individual">個人</option>
+                                <option value="friends">友人</option>
                                 <option value="couple">カップル</option>
                                 <option value="married">ご夫婦</option>
-                                <option value="family">ご家族</option>
+                                <option value="family">
+                                    ご家族（お子さんあり）
+                                </option>
                             </select>
                         </label>
                         {profile.hasFamily === "family" && (
-                            <label className="dayuse-form-label dayuse-form-wide">
-                                家族の生まれ年
-                                <input
-                                    placeholder="例：2010, 2013"
-                                    value={profile.familyBirthYears}
-                                    onChange={(event) =>
-                                        updateProfileField(
-                                            "familyBirthYears",
-                                            event.target.value,
-                                        )
+                            <div className="dayuse-form-label dayuse-form-wide">
+                                ご家族の方の生まれ年
+                                <small>
+                                    お名前や生年月日は不要です。生まれ年だけご登録ください。
+                                </small>
+                                <div className="dayuse-family-years">
+                                    {profile.familyBirthYears.map(
+                                        (birthYear, index) => (
+                                            <div key={index}>
+                                                <select
+                                                    value={birthYear}
+                                                    onChange={(event) =>
+                                                        setProfile(
+                                                            (current) => ({
+                                                                ...current,
+                                                                familyBirthYears:
+                                                                    current.familyBirthYears.map(
+                                                                        (
+                                                                            year,
+                                                                            yearIndex,
+                                                                        ) =>
+                                                                            yearIndex ===
+                                                                            index
+                                                                                ? event
+                                                                                      .target
+                                                                                      .value
+                                                                                : year,
+                                                                    ),
+                                                            }),
+                                                        )
+                                                    }
+                                                    aria-label={`ご家族${index + 1}人目の生まれ年`}
+                                                >
+                                                    <option value="">
+                                                        生まれ年を選択
+                                                    </option>
+                                                    {FAMILY_BIRTH_YEAR_OPTIONS.map(
+                                                        (year) => (
+                                                            <option
+                                                                key={year}
+                                                                value={year}
+                                                            >
+                                                                {year}年
+                                                            </option>
+                                                        ),
+                                                    )}
+                                                </select>
+                                                <span>
+                                                    {getApproximateAge(
+                                                        birthYear,
+                                                    )}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setProfile(
+                                                            (current) => ({
+                                                                ...current,
+                                                                familyBirthYears:
+                                                                    current.familyBirthYears.filter(
+                                                                        (
+                                                                            _,
+                                                                            yearIndex,
+                                                                        ) =>
+                                                                            yearIndex !==
+                                                                            index,
+                                                                    ),
+                                                            }),
+                                                        )
+                                                    }
+                                                    aria-label={`ご家族${index + 1}人目を削除`}
+                                                >
+                                                    <FaTrashAlt size={12} />
+                                                </button>
+                                            </div>
+                                        ),
+                                    )}
+                                </div>
+                                <button
+                                    type="button"
+                                    className="dayuse-family-add"
+                                    onClick={() =>
+                                        setProfile((current) => ({
+                                            ...current,
+                                            familyBirthYears: [
+                                                ...current.familyBirthYears,
+                                                "",
+                                            ],
+                                        }))
                                     }
-                                />
-                                <small>複数ある場合はカンマで区切ってください</small>
-                            </label>
-                        )}
-                        <label className="dayuse-form-label">
-                            ペット情報
-                            <select
-                                value={profile.hasPet}
-                                onChange={(event) => {
-                                    updateProfileField(
-                                        "hasPet",
-                                        event.target.value,
-                                    );
-                                    if (event.target.value === "none") {
-                                        updateProfileField("petBreed", "");
-                                        updateProfileField("petBreed2", "");
-                                    }
-                                }}
-                            >
-                                <option value="none">ペットなし</option>
-                                <option value="small1">小型犬1頭</option>
-                                <option value="small2">小型犬2頭</option>
-                                <option value="large1">大型犬1頭</option>
-                                <option value="large2">大型犬2頭</option>
-                            </select>
-                        </label>
-                        {profile.hasPet !== "none" && (
-                            <>
-                                <label className="dayuse-form-label">
-                                    ペットの犬種
-                                    <input
-                                        value={profile.petBreed}
-                                        onChange={(event) =>
-                                            updateProfileField(
-                                                "petBreed",
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                </label>
-                                {(profile.hasPet === "small2" ||
-                                    profile.hasPet === "large2") && (
-                                    <label className="dayuse-form-label">
-                                        2頭目の犬種
-                                        <input
-                                            value={profile.petBreed2}
-                                            onChange={(event) =>
-                                                updateProfileField(
-                                                    "petBreed2",
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                    </label>
-                                )}
-                            </>
+                                >
+                                    <FaPlus size={11} /> ご家族を追加
+                                </button>
+                            </div>
                         )}
                         <label className="dayuse-form-label">
                             知ったきっかけ
@@ -459,7 +559,7 @@ export function DayUseRegister() {
                             </select>
                         </label>
                         <label className="dayuse-form-label dayuse-form-wide">
-                            宿泊時の懸念
+                            利用時の懸念
                             <textarea
                                 value={profile.concerns}
                                 onChange={(event) =>
@@ -704,7 +804,7 @@ export function DayUseMyPage() {
                                 />
                             </label>
                             <label className="dayuse-form-label">
-                                宿泊形態
+                                利用形態
                                 <select
                                     value={form.hasFamily}
                                     onChange={(event) =>
@@ -737,50 +837,6 @@ export function DayUseMyPage() {
                                 </label>
                             )}
                             <label className="dayuse-form-label">
-                                ペット情報
-                                <select
-                                    value={form.hasPet}
-                                    onChange={(event) =>
-                                        updateField("hasPet", event.target.value)
-                                    }
-                                >
-                                    <option value="none">ペットなし</option>
-                                    <option value="small1">小型犬1頭</option>
-                                    <option value="small2">小型犬2頭</option>
-                                    <option value="large1">大型犬1頭</option>
-                                    <option value="large2">大型犬2頭</option>
-                                </select>
-                            </label>
-                            {form.hasPet !== "none" && (
-                                <label className="dayuse-form-label">
-                                    ペットの犬種
-                                    <input
-                                        value={form.petBreed}
-                                        onChange={(event) =>
-                                            updateField(
-                                                "petBreed",
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                </label>
-                            )}
-                            {(form.hasPet === "small2" ||
-                                form.hasPet === "large2") && (
-                                <label className="dayuse-form-label">
-                                    2頭目の犬種
-                                    <input
-                                        value={form.petBreed2}
-                                        onChange={(event) =>
-                                            updateField(
-                                                "petBreed2",
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                </label>
-                            )}
-                            <label className="dayuse-form-label">
                                 知ったきっかけ
                                 <select
                                     value={form.howFound}
@@ -800,7 +856,7 @@ export function DayUseMyPage() {
                                 </select>
                             </label>
                             <label className="dayuse-form-label dayuse-form-wide">
-                                宿泊時の懸念
+                                利用時の懸念
                                 <textarea
                                     value={form.concerns}
                                     onChange={(event) =>

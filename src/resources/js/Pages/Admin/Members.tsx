@@ -580,7 +580,7 @@ export default function Members({
                                         メール
                                     </th>
                                     <th className="text-left px-4 py-3 text-xs text-gray-500">
-                                        宿泊形態
+                                        利用形態
                                     </th>
                                     <th className="text-left px-4 py-3 text-xs text-gray-500">
                                         ペット
@@ -822,7 +822,7 @@ export default function Members({
                                         />
                                     </label>
                                     <label className="text-xs text-gray-600">
-                                        宿泊形態
+                                        利用形態
                                         <select
                                             value={editForm.hasFamily}
                                             onChange={(e) => {
@@ -1013,7 +1013,7 @@ export default function Members({
                                     </label>
                                 </div>
                                 <label className="block text-xs text-gray-600">
-                                    宿泊の際に気になること
+                                    利用時の懸念
                                     <textarea
                                         value={editForm.concerns}
                                         onChange={(e) =>
@@ -1423,7 +1423,7 @@ export default function Members({
                                         </div>
                                         <div>
                                             <label className="block text-xs text-gray-600 mb-1">
-                                                宿泊形態
+                                                利用形態
                                             </label>
                                             <select
                                                 value={newForm.hasFamily}
@@ -1658,7 +1658,7 @@ export default function Members({
                                     <div className="space-y-3">
                                         <div>
                                             <label className="block text-xs text-gray-600 mb-1">
-                                                宿泊の際に気になること
+                                                利用時の懸念
                                             </label>
                                             <textarea
                                                 value={newForm.concerns}

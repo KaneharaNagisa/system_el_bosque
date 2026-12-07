@@ -1160,10 +1160,10 @@ export function MyPage() {
                                             </>
                                         )}
 
-                                        {/* 利用頻度の高い宿泊形態 */}
+                                        {/* 利用形態 */}
                                         <div style={{ gridColumn: "1 / -1" }}>
                                             <label style={labelStyle}>
-                                                利用頻度の高い宿泊形態
+                                                利用形態
                                             </label>
                                             <select
                                                 name="hasFamily"
@@ -1366,10 +1366,10 @@ export function MyPage() {
                                             </div>
                                         )}
 
-                                        {/* 宿泊の際に気になること */}
+                                        {/* 利用時の懸念 */}
                                         <div style={{ gridColumn: "1 / -1" }}>
                                             <label style={labelStyle}>
-                                                宿泊の際に気になること
+                                                利用時の懸念
                                             </label>
                                             <textarea
                                                 name="concerns"
@@ -1526,11 +1526,11 @@ export function MyPage() {
                                             ),
                                         },
                                         {
-                                            label: "利用頻度の高い宿泊形態",
+                                            label: "利用形態",
                                             value: `${formatFamilyDisplay(user.hasFamily || "")}${user.hasFamily === "family" ? `（${formatFamilyBirthYears(user.familyBirthYears)}）` : ""}`,
                                         },
                                         {
-                                            label: "宿泊の際に気になること",
+                                            label: "利用時の懸念",
                                             value: user.concerns || "−",
                                         },
                                         {
