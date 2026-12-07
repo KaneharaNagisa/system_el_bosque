@@ -31,6 +31,8 @@ const defaultPlans = [
 type DayUseProps = {
     dayUseIsLodgingBooked?: boolean;
     dayUseIsBooked?: boolean;
+    dayUseAfternoonOnly?: boolean;
+    dayUseAfterCancellationClosed?: boolean;
     dayUseSetting?: {
         morningTicketCount: number;
         afternoonTicketCount: number;
@@ -52,6 +54,8 @@ export function DayUse() {
     const {
         dayUseIsLodgingBooked = false,
         dayUseIsBooked = false,
+        dayUseAfternoonOnly = false,
+        dayUseAfterCancellationClosed = false,
         dayUseSetting,
         images = {},
         news = [],
@@ -80,7 +84,10 @@ export function DayUse() {
         weekday: "short",
     }).format(today);
     const bookingUnavailable =
-        isWinter || dayUseIsLodgingBooked || dayUseIsBooked;
+        isWinter ||
+        dayUseIsLodgingBooked ||
+        dayUseIsBooked ||
+        dayUseAfterCancellationClosed;
     const ticketUnitPrice = dayUseSetting?.ticketUnitPrice ?? 2000;
     const plans = defaultPlans.map((plan) => {
         const tickets =
@@ -191,13 +198,17 @@ export function DayUse() {
                                 </span>
                             </div>
 
-                            {dayUseIsLodgingBooked || dayUseIsBooked ? (
+                            {dayUseIsLodgingBooked ||
+                            dayUseIsBooked ||
+                            dayUseAfterCancellationClosed ? (
                                 <div className="dayuse-winter-card dayuse-booked-card">
                                     <h3>本日は時間貸しをご利用いただけません</h3>
                                     <p>
                                         {dayUseIsLodgingBooked
                                             ? "本日は宿泊予約が入っているため、時間貸し枠はすべて停止しています。"
-                                            : "本日はすでに時間貸し予約が入っているため、追加予約はできません。"}
+                                            : dayUseIsBooked
+                                              ? "本日はすでに時間貸し予約が入っているため、追加予約はできません。"
+                                              : "午後13:00を過ぎたため、本日の新規予約はできません。"}
                                     </p>
                                 </div>
                             ) : (
@@ -260,8 +271,15 @@ export function DayUse() {
                                                     onClick={() =>
                                                         selectPlan(plan)
                                                     }
+                                                    disabled={
+                                                        dayUseAfternoonOnly &&
+                                                        plan.key !== "afternoon"
+                                                    }
                                                 >
-                                                    この時間で予約する
+                                                    {dayUseAfternoonOnly &&
+                                                    plan.key !== "afternoon"
+                                                        ? "午後プランのみ予約可能"
+                                                        : "この時間で予約する"}
                                                 </button>
                                             </article>
                                         ))}

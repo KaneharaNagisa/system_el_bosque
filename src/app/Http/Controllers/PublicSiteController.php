@@ -60,9 +60,22 @@ class PublicSiteController extends Controller
                 ->whereDate('check_out', '>', today())
                 ->exists(),
             'dayUseIsBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && DayUseReservation::query()
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->where('status', 'confirmed')
                 ->whereDate('use_date', today())
                 ->exists(),
+            'dayUseAfternoonOnly' => in_array($page, ['dayuse', 'dayuse-reservation'], true)
+                && now()->lt(today()->setTime(13, 0))
+                && DayUseReservation::query()
+                    ->where('status', 'cancelled')
+                    ->where('plan', 'morning')
+                    ->whereDate('use_date', today())
+                    ->exists(),
+            'dayUseAfterCancellationClosed' => in_array($page, ['dayuse', 'dayuse-reservation'], true)
+                && now()->gte(today()->setTime(13, 0))
+                && DayUseReservation::query()
+                    ->where('status', 'cancelled')
+                    ->whereDate('use_date', today())
+                    ->exists(),
             'dayUseSetting' => in_array($page, ['dayuse', 'dayuse-reservation'], true)
                 ? DayUseSetting::current()->toFrontend()
                 : null,
@@ -275,7 +288,7 @@ class PublicSiteController extends Controller
             });
 
         DayUseReservation::query()
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->where('status', 'confirmed')
             ->whereDate('use_date', '>=', today())
             ->get()
             ->each(function (DayUseReservation $reservation) use ($availability) {

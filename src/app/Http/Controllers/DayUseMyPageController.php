@@ -16,6 +16,7 @@ class DayUseMyPageController extends Controller
             ->get()
             ->map(fn ($reservation) => [
                 'id' => $reservation->reservation_code,
+                'dbId' => $reservation->id,
                 'useDate' => $reservation->use_date->format('Y-m-d'),
                 'plan' => $reservation->plan,
                 'planLabel' => match ($reservation->plan) {
@@ -30,6 +31,15 @@ class DayUseMyPageController extends Controller
                     'cancelled' => 'キャンセル済',
                     default => '確認中',
                 },
+                'canCancel' => $reservation->status === 'confirmed'
+                    && now()->lte($reservation->created_at->copy()->addHours(2)),
+                'cancelDeadline' => $reservation->created_at
+                    ->copy()
+                    ->setTimezone('Asia/Tokyo')
+                    ->addHours(2)
+                    ->format('Y-m-d H:i'),
+                'cancelFeeWarning' => $reservation->status === 'confirmed'
+                    && now()->gte($reservation->created_at->copy()->addHour()),
             ])
             ->values();
 

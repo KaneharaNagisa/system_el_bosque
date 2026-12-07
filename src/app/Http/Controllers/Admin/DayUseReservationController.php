@@ -110,7 +110,7 @@ class DayUseReservationController extends Controller
     public function updateStatus(Request $request, int $id): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:pending,confirmed,completed,cancelled,noshow'],
+            'status' => ['required', 'in:confirmed,completed,cancelled,noshow'],
         ]);
 
         $reservation = DayUseReservation::findOrFail($id);
@@ -146,7 +146,7 @@ class DayUseReservationController extends Controller
             'guest_phone' => ['nullable', 'string', 'max:50'],
             'use_date' => ['required', 'date_format:Y-m-d'],
             'plan' => ['required', 'in:morning,afternoon,full_day'],
-            'status' => ['required', 'in:pending,confirmed,completed,cancelled,noshow'],
+            'status' => ['required', 'in:confirmed,completed,cancelled,noshow'],
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
     }
@@ -187,7 +187,7 @@ class DayUseReservationController extends Controller
         }
 
         $hasLodgingReservation = Reservation::query()
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->where('status', 'confirmed')
             ->whereDate('check_in', '<=', $useDate)
             ->whereDate('check_out', '>', $useDate)
             ->exists();
@@ -201,7 +201,7 @@ class DayUseReservationController extends Controller
         $hasDayUseConflict = DayUseReservation::query()
             ->when($exceptId, fn ($query) => $query->whereKeyNot($exceptId))
             ->whereDate('use_date', $useDate)
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->where('status', 'confirmed')
             ->exists();
 
         if ($hasDayUseConflict) {

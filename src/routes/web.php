@@ -94,6 +94,7 @@ Route::prefix('dayuse')->name('dayuse.')->group(function () {
             },
         ]))->name('reservation');
         Route::post('/reservations', [MemberDayUseReservationController::class, 'store'])->name('reservations.store');
+        Route::delete('/reservations/{reservation}', [MemberDayUseReservationController::class, 'cancel'])->name('reservations.cancel');
         Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
         Route::patch('/mypage', [MyPageController::class, 'update'])->name('mypage.update');
         Route::patch('/mypage/password', [MyPageController::class, 'password'])->name('mypage.password');

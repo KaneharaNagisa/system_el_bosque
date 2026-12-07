@@ -107,7 +107,7 @@ class ReservationController extends Controller
             ->values()
             ->merge(
                 DayUseReservation::query()
-                    ->whereIn('status', ['pending', 'confirmed'])
+                    ->where('status', 'confirmed')
                     ->get()
                     ->map(fn (DayUseReservation $reservation) => $reservation->use_date->toDateString())
             )
@@ -177,7 +177,7 @@ class ReservationController extends Controller
             Reservation::query()->lockForUpdate()->get();
 
             $hasOverlap = Reservation::query()
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->where('status', 'confirmed')
                 ->whereDate('check_in', '<', $request->check_out)
                 ->whereDate('check_out', '>', $request->check_in)
                 ->exists();
@@ -189,7 +189,7 @@ class ReservationController extends Controller
             }
 
             $hasDayUseOverlap = DayUseReservation::query()
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->where('status', 'confirmed')
                 ->whereDate('use_date', '>=', $request->check_in)
                 ->whereDate('use_date', '<', $request->check_out)
                 ->exists();

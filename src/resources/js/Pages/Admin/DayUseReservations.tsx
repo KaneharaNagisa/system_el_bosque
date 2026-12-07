@@ -21,7 +21,7 @@ interface Reservation {
     guestPhone?: string | null;
     useDate: string;
     plan: "morning" | "afternoon" | "full_day";
-    status: "pending" | "confirmed" | "completed" | "cancelled" | "noshow";
+    status: "confirmed" | "completed" | "cancelled" | "noshow";
     note?: string | null;
 }
 
@@ -32,7 +32,6 @@ const planLabels = {
 };
 
 const statusLabels = {
-    pending: "保留中",
     confirmed: "確定",
     completed: "利用済み",
     cancelled: "キャンセル",

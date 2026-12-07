@@ -37,7 +37,7 @@ class DayUseReservationController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->whereDate('use_date', $useDate)
                 ->where('plan', $validated['plan'])
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->where('status', 'confirmed')
                 ->first();
 
             if ($existing) {
@@ -45,18 +45,41 @@ class DayUseReservationController extends Controller
             }
 
             $hasLodgingReservation = Reservation::query()
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->where('status', 'confirmed')
                 ->whereDate('check_in', '<=', $useDate)
                 ->whereDate('check_out', '>', $useDate)
                 ->exists();
             $hasDayUseReservation = DayUseReservation::query()
                 ->whereDate('use_date', $useDate)
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->where('status', 'confirmed')
                 ->exists();
 
             if ($hasLodgingReservation || $hasDayUseReservation) {
                 throw ValidationException::withMessages([
                     'plan' => '本日は既に予約が入っているため、時間貸しを予約できません。',
+                ]);
+            }
+
+            $cancelledMorningToday = DayUseReservation::query()
+                ->whereDate('use_date', $useDate)
+                ->where('status', 'cancelled')
+                ->where('plan', 'morning')
+                ->exists();
+
+            $hasCancelledToday = DayUseReservation::query()
+                ->whereDate('use_date', $useDate)
+                ->where('status', 'cancelled')
+                ->exists();
+
+            if ($hasCancelledToday && now()->gte(today()->setTime(13, 0))) {
+                throw ValidationException::withMessages([
+                    'plan' => '午後13:00を過ぎているため、本日の予約はできません。',
+                ]);
+            }
+
+            if ($cancelledMorningToday && $validated['plan'] !== 'afternoon') {
+                throw ValidationException::withMessages([
+                    'plan' => '午前予約のキャンセル後は午後プランのみ予約できます。',
                 ]);
             }
 
@@ -67,7 +90,7 @@ class DayUseReservationController extends Controller
                 'guest_phone' => $request->user()->phone,
                 'use_date' => $useDate,
                 'plan' => $validated['plan'],
-                'status' => 'pending',
+                'status' => 'confirmed',
             ]);
         });
 
@@ -80,6 +103,34 @@ class DayUseReservationController extends Controller
         }
 
         return redirect('/dayuse/mypage')
-            ->with('message', "時間貸し予約を受け付けました。予約番号: {$reservation->reservation_code}");
+            ->with('message', "時間貸し予約を確定しました。予約番号: {$reservation->reservation_code}");
+    }
+
+    public function cancel(Request $request, DayUseReservation $reservation): RedirectResponse
+    {
+        abort_unless($reservation->user_id === $request->user()->id, 403);
+        abort_unless($reservation->status === 'confirmed', 422, 'キャンセル対象の予約ではありません。');
+
+        if (now()->gt($reservation->created_at->copy()->addHours(2))) {
+            throw ValidationException::withMessages([
+                'cancel' => '予約確定から2時間を超えているため、キャンセルできません。料金が発生します。',
+            ]);
+        }
+
+        try {
+            app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        $reservation->update(['status' => 'cancelled']);
+
+        $message = match (true) {
+            $reservation->plan === 'morning' && now()->lt(today()->setTime(13, 0)) => '予約をキャンセルしました。13:00前のため、午後枠を再度予約できます。',
+            now()->gte(today()->setTime(13, 0)) => '予約をキャンセルしました。本日は13:00を過ぎているため、新規予約はできません。',
+            default => '予約をキャンセルしました。時間貸しトップで最新の空き枠をご確認ください。',
+        };
+
+        return redirect('/dayuse/mypage')->with('message', $message);
     }
 }

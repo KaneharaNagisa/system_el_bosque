@@ -180,6 +180,15 @@ export function DayUseReservation() {
                     </div>
                 </dl>
             </section>
+            <div className="dayuse-cancel-notice">
+                <strong>キャンセル・料金について</strong>
+                <p>
+                    予約確定から2時間以内はキャンセルできます。
+                    <br />
+                    ただし、確定から1時間以上経過してキャンセルした場合は料金が発生します。
+                </p>
+                <p>2時間を超えた場合はキャンセルできず、料金が発生します。</p>
+            </div>
             {errors.plan && (
                 <p className="dayuse-account-error">{errors.plan}</p>
             )}
@@ -729,9 +738,14 @@ export function DayUseRegister() {
 
 type DayUseReservation = {
     id: string;
+    dbId: number;
     useDate: string;
     planLabel: string;
     statusLabel: string;
+    status: string;
+    canCancel: boolean;
+    cancelDeadline: string;
+    cancelFeeWarning: boolean;
 };
 
 export function DayUseMyPage() {
@@ -864,6 +878,42 @@ export function DayUseMyPage() {
                                 <h3>{reservation.useDate}</h3>
                                 <p>{reservation.planLabel}</p>
                                 <small>予約番号：{reservation.id}</small>
+                                {reservation.canCancel && (
+                                    <div className="dayuse-cancel-box">
+                                        {reservation.cancelFeeWarning && (
+                                            <p>
+                                                予約確定から1時間以上経過しています。キャンセルした場合は料金が発生します。
+                                            </p>
+                                        )}
+                                        <small className="dayuse-cancel-deadline">
+                                            キャンセル期限：
+                                            {reservation.cancelDeadline}
+                                        </small>
+                                        <button
+                                            type="button"
+                                            className="dayuse-button dayuse-button-cancel"
+                                            onClick={() => {
+                                                if (
+                                                    window.confirm(
+                                                        "この時間貸し予約をキャンセルしますか？",
+                                                    )
+                                                ) {
+                                                    router.delete(
+                                                        `/dayuse/reservations/${reservation.dbId}`,
+                                                    );
+                                                }
+                                            }}
+                                        >
+                                            予約をキャンセルする
+                                        </button>
+                                    </div>
+                                )}
+                                {!reservation.canCancel &&
+                                    reservation.status === "confirmed" && (
+                                        <small className="dayuse-cancel-expired">
+                                            キャンセル期限を過ぎています。料金が発生します。
+                                        </small>
+                                    )}
                             </article>
                         ))}
                     </div>

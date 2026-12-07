@@ -214,7 +214,7 @@ class MemberReservationController extends Controller
             ->exists();
 
         return $hasLodgingConflict || DayUseReservation::query()
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->where('status', 'confirmed')
             ->whereDate('use_date', '>=', $checkin)
             ->whereDate('use_date', '<', $checkout)
             ->exists();

@@ -13,6 +13,7 @@ use App\Models\PendingRegistration;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Services\GoogleCalendarSyncService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -352,7 +353,7 @@ class MemberPortalTest extends TestCase
         $billing = Billing::firstOrFail();
 
         $this->assertSame($user->id, $reservation->user_id);
-        $this->assertSame('pending', $reservation->status);
+        $this->assertSame('confirmed', $reservation->status);
         $this->assertSame($reservation->id, $billing->reservation_id);
         $this->assertSame(71000, $billing->amount);
         $this->assertSame(10000, $billing->breakdown['deposit']);
@@ -667,6 +668,30 @@ class MemberPortalTest extends TestCase
                 ->where('reservations.0.id', $ownReservation->reservation_code));
     }
 
+    public function test_dayuse_cancel_deadline_is_returned_in_japan_time(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-07 08:00:00', 'UTC'));
+        $user = User::factory()->create(['status' => 'active']);
+
+        try {
+            DayUseReservation::create([
+                'reservation_code' => 'DAY-JST0001',
+                'user_id' => $user->id,
+                'guest_name' => $user->nickname ?: '時間貸し会員',
+                'use_date' => today(),
+                'plan' => 'morning',
+                'status' => 'confirmed',
+            ]);
+
+            $this->actingAs($user, 'dayuse')
+                ->get('/dayuse/mypage')
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('reservations.0.cancelDeadline', '2026-12-07 19:00'));
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_authenticated_dayuse_member_can_open_selected_plan_reservation_page(): void
     {
         $user = User::factory()->create(['status' => 'active']);
@@ -709,7 +734,7 @@ class MemberPortalTest extends TestCase
             ->assertSessionHasErrors('plan');
 
         $reservation = DayUseReservation::where('user_id', $user->id)->firstOrFail();
-        $this->assertSame('pending', $reservation->status);
+        $this->assertSame('confirmed', $reservation->status);
         $this->assertSame(today()->toDateString(), $reservation->use_date->toDateString());
         $this->assertDatabaseCount('day_use_reservations', 1);
     }
@@ -747,6 +772,86 @@ class MemberPortalTest extends TestCase
                 'message' => '',
             ])
             ->assertSessionHasErrors('checkin');
+    }
+
+    public function test_dayuse_member_can_cancel_within_two_hours(): void
+    {
+        DayUseSetting::current()->update([
+            'winter_start_month' => 1,
+            'winter_end_month' => 3,
+        ]);
+        $user = User::factory()->create(['status' => 'active']);
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-CANCEL01',
+            'user_id' => $user->id,
+            'guest_name' => $user->nickname ?: '時間貸し会員',
+            'use_date' => today(),
+            'plan' => 'morning',
+            'status' => 'confirmed',
+            'created_at' => now()->subMinutes(90),
+            'updated_at' => now()->subMinutes(90),
+        ]);
+
+        $this->actingAs($user, 'dayuse')
+            ->delete("/dayuse/reservations/{$reservation->id}")
+            ->assertRedirect('/dayuse/mypage');
+
+        $this->assertSame('cancelled', $reservation->fresh()->status);
+    }
+
+    public function test_dayuse_member_cannot_cancel_after_two_hours(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-CANCEL02',
+            'user_id' => $user->id,
+            'guest_name' => $user->nickname ?: '時間貸し会員',
+            'use_date' => today(),
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+        $reservation->forceFill([
+            'created_at' => now()->subHours(3),
+            'updated_at' => now()->subHours(3),
+        ])->save();
+
+        $this->actingAs($user, 'dayuse')
+            ->delete("/dayuse/reservations/{$reservation->id}")
+            ->assertSessionHasErrors('cancel');
+
+        $this->assertSame('confirmed', $reservation->fresh()->status);
+    }
+
+    public function test_cancelled_morning_reservation_reopens_only_afternoon_before_thirteen(): void
+    {
+        DayUseSetting::current()->update([
+            'winter_start_month' => 1,
+            'winter_end_month' => 3,
+        ]);
+        $user = User::factory()->create(['status' => 'active']);
+        Carbon::setTestNow(today()->setTime(11, 0));
+
+        try {
+            $this->actingAs($user, 'dayuse')
+                ->post('/dayuse/reservations', ['plan' => 'morning'])
+                ->assertRedirect('/dayuse/mypage');
+
+            $morning = DayUseReservation::firstOrFail();
+            $this->actingAs($user, 'dayuse')
+                ->delete("/dayuse/reservations/{$morning->id}")
+                ->assertRedirect('/dayuse/mypage');
+
+            $this->actingAs($user, 'dayuse')
+                ->post('/dayuse/reservations', ['plan' => 'full_day'])
+                ->assertSessionHasErrors('plan');
+
+            $this->actingAs($user, 'dayuse')
+                ->post('/dayuse/reservations', ['plan' => 'afternoon'])
+                ->assertRedirect('/dayuse/mypage')
+                ->assertSessionHasNoErrors();
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_dayuse_withdrawal_disables_lodging_and_dayuse_login(): void

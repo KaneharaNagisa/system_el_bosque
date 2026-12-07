@@ -48,7 +48,7 @@ class AvailabilityController extends Controller
             ->mapWithKeys(fn ($item) => [$item['date'] => $item['info']]);
 
         DayUseReservation::with('user')
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->where('status', 'confirmed')
             ->get()
             ->each(function (DayUseReservation $reservation) use ($bookedReservations) {
                 $bookedReservations[$reservation->use_date->toDateString()] = [
