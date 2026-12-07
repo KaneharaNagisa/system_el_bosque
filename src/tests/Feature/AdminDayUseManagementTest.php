@@ -105,22 +105,49 @@ class AdminDayUseManagementTest extends TestCase
             'afternoon_ticket_count' => 1,
             'full_day_ticket_count' => 3,
             'ticket_unit_price' => 2300,
+            'winter_start_month' => 1,
+            'winter_end_month' => 3,
         ])->assertSessionHasNoErrors();
 
         $session->get('/admin/master/day-use/pricing')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/DayUseSetting')
                 ->where('setting.morningTicketCount', 1)
                 ->where('setting.afternoonTicketCount', 1)
                 ->where('setting.fullDayTicketCount', 3)
-                ->where('setting.ticketUnitPrice', 2300));
+                ->where('setting.ticketUnitPrice', 2300)
+                ->where('setting.winterStartMonth', 1)
+                ->where('setting.winterEndMonth', 3));
 
         $session->get('/admin/members')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->where('members.0.lodgingUsageCount', 3)
                 ->where('members.0.dayUseUsageCount', 2));
+    }
+
+    public function test_admin_day_use_winter_months_must_be_valid_month_numbers(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->patch('/admin/master/day-use/pricing', [
+                'morning_ticket_count' => 1,
+                'afternoon_ticket_count' => 1,
+                'full_day_ticket_count' => 2,
+                'ticket_unit_price' => 2000,
+                'winter_start_month' => 13,
+                'winter_end_month' => 0,
+            ])
+            ->assertSessionHasErrors([
+                'winter_start_month' => '冬季休業開始月は1月から12月の間で選択してください。',
+                'winter_end_month' => '冬季休業終了月は1月から12月の間で選択してください。',
+            ]);
     }
 
     public function test_day_use_news_and_hero_image_are_exposed_to_public_and_admin(): void
@@ -141,7 +168,7 @@ class AdminDayUseManagementTest extends TestCase
 
         $this->get('/dayuse')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/Page')
                 ->has('news', 1)
                 ->where('news.0.title', '時間貸しのお知らせ'));
@@ -149,7 +176,7 @@ class AdminDayUseManagementTest extends TestCase
         $this->withSession(['admin_user' => $admin->id])
             ->get('/admin/images')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->where('images.16.key', 'dayuse.hero')
                 ->where('images.16.label', '時間貸し：トップヒーロー背景'));
     }

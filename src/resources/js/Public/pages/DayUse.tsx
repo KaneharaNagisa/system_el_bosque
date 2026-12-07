@@ -32,6 +32,8 @@ type DayUseProps = {
         afternoonTicketCount: number;
         fullDayTicketCount: number;
         ticketUnitPrice: number;
+        winterStartMonth: number;
+        winterEndMonth: number;
     } | null;
     images?: Record<string, { url: string }>;
     news?: Array<{
@@ -56,7 +58,16 @@ export function DayUse() {
     const [authMode, setAuthMode] = useState<"register" | "login">("register");
     const today = new Date();
     const month = today.getMonth() + 1;
-    const isWinter = month >= 12 || month <= 3;
+    const winterStartMonth = dayUseSetting?.winterStartMonth ?? 12;
+    const winterEndMonth = dayUseSetting?.winterEndMonth ?? 3;
+    const isWinter =
+        winterStartMonth <= winterEndMonth
+            ? month >= winterStartMonth && month <= winterEndMonth
+            : month >= winterStartMonth || month <= winterEndMonth;
+    const businessStartMonth = (winterEndMonth % 12) + 1;
+    const businessEndMonth = ((winterStartMonth + 10) % 12) + 1;
+    const winterPeriodLabel = `${winterStartMonth}月〜${winterEndMonth}月`;
+    const businessPeriodLabel = `${businessStartMonth}月〜${businessEndMonth}月`;
     const dateLabel = new Intl.DateTimeFormat("ja-JP", {
         year: "numeric",
         month: "long",
@@ -107,7 +118,7 @@ export function DayUse() {
                     }
                 >
                     <span className="dayuse-hero-badge">
-                        営業期間：4月〜11月（当日限定・一棟貸切）
+                        営業期間：{businessPeriodLabel}（当日限定・一棟貸切）
                     </span>
                     <h1>
                         森のログハウスで、
@@ -130,13 +141,17 @@ export function DayUse() {
 
                     {isWinter ? (
                         <div className="dayuse-winter-card">
-                            <span>❄️ 冬季休業期間（12月〜3月）</span>
+                            <span>
+                                ❄️ 冬季休業期間（{winterPeriodLabel}）
+                            </span>
                             <h3>現在、冬季休業中です</h3>
                             <p>
-                                12月〜3月は積雪や路面凍結によりログハウスまでの道中が危険なため、時間貸しの営業をお休みしています。
+                                {winterPeriodLabel}
+                                は積雪や路面凍結によりログハウスまでの道中が危険なため、時間貸しの営業をお休みしています。
                             </p>
                             <strong>
-                                4月より営業を再開します。春にお会いできるのを楽しみにしています。
+                                {businessStartMonth}
+                                月より営業を再開します。お会いできるのを楽しみにしています。
                             </strong>
                         </div>
                     ) : (

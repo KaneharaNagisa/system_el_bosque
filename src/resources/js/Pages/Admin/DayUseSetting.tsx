@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { router } from "@inertiajs/react";
-import { Save, Ticket, WalletCards } from "lucide-react";
+import { Save, Snowflake, Ticket, WalletCards } from "lucide-react";
 import AdminLayout from "../../Components/Admin/Layout";
 
 interface Setting {
@@ -8,6 +8,8 @@ interface Setting {
     afternoonTicketCount: number;
     fullDayTicketCount: number;
     ticketUnitPrice: number;
+    winterStartMonth: number;
+    winterEndMonth: number;
 }
 
 export default function DayUseSetting({
@@ -20,6 +22,8 @@ export default function DayUseSetting({
         afternoon_ticket_count: setting.afternoonTicketCount,
         full_day_ticket_count: setting.fullDayTicketCount,
         ticket_unit_price: setting.ticketUnitPrice,
+        winter_start_month: setting.winterStartMonth,
+        winter_end_month: setting.winterEndMonth,
     });
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -146,6 +150,72 @@ export default function DayUseSetting({
                             6枚綴りの販売価格は単価×6枚です。初期設定は2,000円×6枚＝12,000円です。
                         </span>
                     </label>
+                </section>
+
+                <section className="rounded-xl border border-gray-200 bg-white p-6">
+                    <div className="mb-4 flex items-center gap-2">
+                        <Snowflake className="h-4 w-4 text-gray-500" />
+                        <h3 className="text-sm font-semibold text-gray-900">
+                            冬季休業期間
+                        </h3>
+                    </div>
+                    <p className="mb-4 text-xs text-gray-500">
+                        設定した期間は時間貸し予約を停止し、公開画面に冬季休業を表示します。
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block">
+                            <span className="block text-sm font-medium text-gray-800">
+                                開始月
+                            </span>
+                            <select
+                                value={form.winter_start_month}
+                                onChange={(event) =>
+                                    setForm((current) => ({
+                                        ...current,
+                                        winter_start_month: Number(
+                                            event.target.value,
+                                        ),
+                                    }))
+                                }
+                                className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
+                            >
+                                {Array.from(
+                                    { length: 12 },
+                                    (_, index) => index + 1,
+                                ).map((month) => (
+                                    <option key={month} value={month}>
+                                        {month}月
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="block">
+                            <span className="block text-sm font-medium text-gray-800">
+                                終了月
+                            </span>
+                            <select
+                                value={form.winter_end_month}
+                                onChange={(event) =>
+                                    setForm((current) => ({
+                                        ...current,
+                                        winter_end_month: Number(
+                                            event.target.value,
+                                        ),
+                                    }))
+                                }
+                                className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
+                            >
+                                {Array.from(
+                                    { length: 12 },
+                                    (_, index) => index + 1,
+                                ).map((month) => (
+                                    <option key={month} value={month}>
+                                        {month}月
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
                 </section>
             </div>
         </AdminLayout>

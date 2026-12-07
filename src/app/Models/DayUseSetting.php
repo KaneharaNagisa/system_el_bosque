@@ -11,6 +11,8 @@ class DayUseSetting extends Model
         'afternoon_ticket_count',
         'full_day_ticket_count',
         'ticket_unit_price',
+        'winter_start_month',
+        'winter_end_month',
     ];
 
     public static function current(): self
@@ -20,6 +22,8 @@ class DayUseSetting extends Model
             'afternoon_ticket_count' => 1,
             'full_day_ticket_count' => 2,
             'ticket_unit_price' => 2000,
+            'winter_start_month' => 12,
+            'winter_end_month' => 3,
         ]);
     }
 
@@ -30,6 +34,8 @@ class DayUseSetting extends Model
             'afternoonTicketCount' => $this->afternoon_ticket_count,
             'fullDayTicketCount' => $this->full_day_ticket_count,
             'ticketUnitPrice' => $this->ticket_unit_price,
+            'winterStartMonth' => $this->winter_start_month,
+            'winterEndMonth' => $this->winter_end_month,
         ];
     }
 }
