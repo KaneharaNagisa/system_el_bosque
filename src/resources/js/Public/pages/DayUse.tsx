@@ -236,6 +236,8 @@ export function DayUse() {
                                             <b>「フルネーム」と「利用日付」</b>
                                             を記入の上、現地の回収箱へお入れください。
                                             <br />
+                                            ・複数人でのご利用も可能です。利用者のうちお一人が回収箱へ必要枚数の回数券をお入れいただければ、料金を複数人で分けてご負担いただいても問題ありません。
+                                            <br />
                                             <small>
                                                 ※回数券をお忘れの場合は、後日お持ちいただく形（後払い）で大丈夫です。
                                             </small>
@@ -305,6 +307,9 @@ export function DayUse() {
                 <section className="dayuse-container dayuse-news-container">
                     <div className="dayuse-news-box">
                         <h2>📢 時間貸しカフェからのお知らせ</h2>
+                        <p className="dayuse-care-notice">
+                            皆さまに気軽にご利用いただくため、時間貸しの料金を抑えて運営しています。ご利用後は、次にお越しになる方も気持ちよく過ごせるよう、使われた場所をなるべく綺麗な状態に整えていただきますようお願いいたします。
+                        </p>
                         <ul>
                             {news.length > 0 ? (
                                 news.map((item) => (

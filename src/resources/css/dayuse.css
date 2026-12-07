@@ -763,6 +763,16 @@
     font-size: 16px;
 }
 
+.dayuse-care-notice {
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    background: #f4efe6;
+    color: #66554b;
+    font-size: 14.5px;
+    line-height: 1.75;
+}
+
 .dayuse-news-box ul,
 .dayuse-contact-card ul {
     margin: 0;
