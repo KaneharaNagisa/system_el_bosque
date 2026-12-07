@@ -167,7 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             { preserveScroll: true, onSuccess, onError },
         );
     };
-    const deleteAccount = () => router.delete("/mypage");
+    const deleteAccount = () =>
+        router.delete(isDayUse ? "/dayuse/mypage" : "/mypage");
 
     return (
         <AuthContext.Provider

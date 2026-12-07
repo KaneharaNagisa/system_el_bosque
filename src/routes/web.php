@@ -87,6 +87,7 @@ Route::prefix('dayuse')->name('dayuse.')->group(function () {
         Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
         Route::patch('/mypage', [MyPageController::class, 'update'])->name('mypage.update');
         Route::patch('/mypage/password', [MyPageController::class, 'password'])->name('mypage.password');
+        Route::delete('/mypage', [MyPageController::class, 'destroy'])->name('mypage.destroy');
     });
 });
 

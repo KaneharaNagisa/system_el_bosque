@@ -652,7 +652,13 @@ type DayUseReservation = {
 };
 
 export function DayUseMyPage() {
-    const { user, logout, updateProfile, changePassword } = useAuth();
+    const {
+        user,
+        logout,
+        updateProfile,
+        changePassword,
+        deleteAccount,
+    } = useAuth();
     const {
         reservations = [],
         flash,
@@ -672,7 +678,7 @@ export function DayUseMyPage() {
         petBreed: user?.petBreed ?? "",
         petBreed2: user?.petBreed2 ?? "",
         hasFamily: user?.hasFamily ?? "individual",
-        familyBirthYears: (user?.familyBirthYears ?? []).join(", "),
+        familyBirthYears: user?.familyBirthYears ?? [],
         concerns: user?.concerns ?? "",
         howFound: user?.howFound ?? "",
         expectations: user?.expectations ?? "",
@@ -683,12 +689,30 @@ export function DayUseMyPage() {
         confirmation: "",
     });
     const [passwordError, setPasswordError] = useState("");
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     if (!user) {
         return null;
     }
 
-    const updateField = (name: keyof typeof form, value: string) => {
+    const updateField = (
+        name: keyof Omit<typeof form, "familyBirthYears">,
+        value: string,
+    ) => {
+        if (name === "hasFamily") {
+            setForm((current) => ({
+                ...current,
+                hasFamily: value,
+                familyBirthYears:
+                    value === "family"
+                        ? current.familyBirthYears.length > 0
+                            ? current.familyBirthYears
+                            : [""]
+                        : [],
+            }));
+            return;
+        }
+
         setForm((current) => ({ ...current, [name]: value }));
     };
 
@@ -704,10 +728,7 @@ export function DayUseMyPage() {
                 petBreed: form.petBreed,
                 petBreed2: form.petBreed2,
                 hasFamily: form.hasFamily,
-                familyBirthYears: form.familyBirthYears
-                    .split(",")
-                    .map((year) => year.trim())
-                    .filter(Boolean),
+                familyBirthYears: form.familyBirthYears.filter(Boolean),
                 concerns: form.concerns,
                 howFound: form.howFound,
                 expectations: form.expectations,
@@ -838,40 +859,56 @@ export function DayUseMyPage() {
                             </label>
                             <label className="dayuse-form-label">
                                 都道府県
-                                <input
+                                <select
                                     value={form.prefecture}
-                                    onChange={(event) =>
+                                    onChange={(event) => {
                                         updateField(
                                             "prefecture",
                                             event.target.value,
-                                        )
-                                    }
-                                />
+                                        );
+                                        updateField("city", "");
+                                    }}
+                                >
+                                    <option value="">選択してください</option>
+                                    {PREFECTURES.map((prefecture) => (
+                                        <option
+                                            key={prefecture}
+                                            value={prefecture}
+                                        >
+                                            {prefecture}
+                                        </option>
+                                    ))}
+                                </select>
                                 <DayUseFieldError
                                     error={errors.prefecture}
                                 />
                             </label>
                             <label className="dayuse-form-label">
                                 市区町村
-                                <input
+                                <select
                                     value={form.city}
                                     onChange={(event) =>
                                         updateField("city", event.target.value)
                                     }
-                                />
+                                    disabled={!form.prefecture}
+                                >
+                                    <option value="">選択してください</option>
+                                    {getCities(form.prefecture).map((city) => (
+                                        <option key={city} value={city}>
+                                            {city}
+                                        </option>
+                                    ))}
+                                </select>
                                 <DayUseFieldError error={errors.city} />
                             </label>
                             <label className="dayuse-form-label">
                                 生年月日
-                                <input
-                                    type="date"
+                                <BirthDatePicker
                                     value={form.birthDate}
-                                    onChange={(event) =>
-                                        updateField(
-                                            "birthDate",
-                                            event.target.value,
-                                        )
+                                    onChange={(value) =>
+                                        updateField("birthDate", value)
                                     }
+                                    style={dayUsePickerStyle}
                                 />
                                 <DayUseFieldError error={errors.birthDate} />
                             </label>
@@ -886,36 +923,121 @@ export function DayUseMyPage() {
                                         )
                                     }
                                 >
-                                    <option value="individual">おひとり様</option>
-                                    <option value="friends">ご友人</option>
+                                    <option value="individual">個人</option>
+                                    <option value="friends">友人</option>
                                     <option value="couple">カップル</option>
                                     <option value="married">ご夫婦</option>
-                                    <option value="family">ご家族</option>
+                                    <option value="family">
+                                        ご家族（お子さんあり）
+                                    </option>
                                 </select>
                                 <DayUseFieldError
                                     error={errors.hasFamily}
                                 />
                             </label>
                             {form.hasFamily === "family" && (
-                                <label className="dayuse-form-label">
-                                    家族の生まれ年
-                                    <input
-                                        placeholder="例：2010, 2013"
-                                        value={form.familyBirthYears}
-                                        onChange={(event) =>
-                                            updateField(
-                                                "familyBirthYears",
-                                                event.target.value,
-                                            )
+                                <div className="dayuse-form-label dayuse-form-wide">
+                                    ご家族の方の生まれ年
+                                    <small>
+                                        お名前や生年月日は不要です。生まれ年だけご登録ください。
+                                    </small>
+                                    <div className="dayuse-family-years">
+                                        {form.familyBirthYears.map(
+                                            (birthYear, index) => (
+                                                <div key={index}>
+                                                    <select
+                                                        value={birthYear}
+                                                        onChange={(event) =>
+                                                            setForm(
+                                                                (current) => ({
+                                                                    ...current,
+                                                                    familyBirthYears:
+                                                                        current.familyBirthYears.map(
+                                                                            (
+                                                                                year,
+                                                                                yearIndex,
+                                                                            ) =>
+                                                                                yearIndex ===
+                                                                                index
+                                                                                    ? event
+                                                                                          .target
+                                                                                          .value
+                                                                                    : year,
+                                                                        ),
+                                                                }),
+                                                            )
+                                                        }
+                                                        aria-label={`ご家族${index + 1}人目の生まれ年`}
+                                                    >
+                                                        <option value="">
+                                                            生まれ年を選択
+                                                        </option>
+                                                        {FAMILY_BIRTH_YEAR_OPTIONS.map(
+                                                            (year) => (
+                                                                <option
+                                                                    key={year}
+                                                                    value={year}
+                                                                >
+                                                                    {year}年
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                    <span>
+                                                        {getApproximateAge(
+                                                            birthYear,
+                                                        )}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setForm(
+                                                                (current) => ({
+                                                                    ...current,
+                                                                    familyBirthYears:
+                                                                        current.familyBirthYears.filter(
+                                                                            (
+                                                                                _,
+                                                                                yearIndex,
+                                                                            ) =>
+                                                                                yearIndex !==
+                                                                                index,
+                                                                        ),
+                                                                }),
+                                                            )
+                                                        }
+                                                        aria-label={`ご家族${index + 1}人目を削除`}
+                                                    >
+                                                        <FaTrashAlt
+                                                            size={12}
+                                                        />
+                                                    </button>
+                                                </div>
+                                            ),
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="dayuse-family-add"
+                                        onClick={() =>
+                                            setForm((current) => ({
+                                                ...current,
+                                                familyBirthYears: [
+                                                    ...current.familyBirthYears,
+                                                    "",
+                                                ],
+                                            }))
                                         }
-                                    />
+                                    >
+                                        <FaPlus size={11} /> ご家族を追加
+                                    </button>
                                     <DayUseFieldError
                                         error={firstArrayError(
                                             errors,
                                             "familyBirthYears",
                                         )}
                                     />
-                                </label>
+                                </div>
                             )}
                             <label className="dayuse-form-label">
                                 知ったきっかけ
@@ -1058,6 +1180,43 @@ export function DayUseMyPage() {
             >
                 ログアウト
             </button>
+
+            <section className="dayuse-account-card dayuse-withdraw-card">
+                <h2>会員退会</h2>
+                <p className="dayuse-account-intro">
+                    {showDeleteConfirm
+                        ? "時間貸しから退会すると、同じ会員情報を利用する宿泊サイトも退会扱いとなり、宿泊・時間貸しの双方へログインできなくなります。この操作を実行しますか？"
+                        : "退会すると、宿泊サイトと時間貸しサイトの双方が利用できなくなります。"}
+                </p>
+                <div className="dayuse-withdraw-actions">
+                    {showDeleteConfirm ? (
+                        <>
+                            <button
+                                type="button"
+                                className="dayuse-button dayuse-button-outline"
+                                onClick={() => setShowDeleteConfirm(false)}
+                            >
+                                キャンセル
+                            </button>
+                            <button
+                                type="button"
+                                className="dayuse-button dayuse-button-danger"
+                                onClick={deleteAccount}
+                            >
+                                退会を確定する
+                            </button>
+                        </>
+                    ) : (
+                        <button
+                            type="button"
+                            className="dayuse-button dayuse-button-danger"
+                            onClick={() => setShowDeleteConfirm(true)}
+                        >
+                            退会手続きへ
+                        </button>
+                    )}
+                </div>
+            </section>
         </DayUseAccountShell>
     );
 }

@@ -169,10 +169,11 @@ class MyPageController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         $request->user()->update(['status' => 'withdrawn']);
-        Auth::logout();
+        Auth::guard('web')->logout();
+        Auth::guard('dayuse')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect($request->routeIs('dayuse.*') ? '/dayuse' : '/');
     }
 }

@@ -666,6 +666,34 @@ class MemberPortalTest extends TestCase
                 ->where('reservations.0.id', $ownReservation->reservation_code));
     }
 
+    public function test_dayuse_withdrawal_disables_lodging_and_dayuse_login(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'web')
+            ->actingAs($user, 'dayuse')
+            ->delete('/dayuse/mypage')
+            ->assertRedirect('/dayuse');
+
+        $this->assertSame('withdrawn', $user->fresh()->status);
+        $this->assertGuest('web');
+        $this->assertGuest('dayuse');
+    }
+
+    public function test_lodging_withdrawal_disables_lodging_and_dayuse_login(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'web')
+            ->actingAs($user, 'dayuse')
+            ->delete('/mypage')
+            ->assertRedirect('/');
+
+        $this->assertSame('withdrawn', $user->fresh()->status);
+        $this->assertGuest('web');
+        $this->assertGuest('dayuse');
+    }
+
     public function test_authenticated_news_list_includes_member_only_announcements(): void
     {
         $user = User::factory()->create(['status' => 'active']);

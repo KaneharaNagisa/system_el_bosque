@@ -153,6 +153,29 @@
     color: #6b4423;
 }
 
+.dayuse-button-danger {
+    background: #a03020;
+}
+
+.dayuse-withdraw-card {
+    margin-top: 22px;
+    border-color: #e7c1bd;
+}
+
+.dayuse-withdraw-card h2 {
+    color: #a03020;
+}
+
+.dayuse-withdraw-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.dayuse-withdraw-actions .dayuse-button {
+    width: auto;
+}
+
 .dayuse-account-hero {
     padding: 58px 20px 48px;
     background: #4a6b53;
