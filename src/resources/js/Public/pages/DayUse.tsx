@@ -66,6 +66,14 @@ export function DayUse() {
     >(null);
     const [authMode, setAuthMode] = useState<"register" | "login">("register");
     const today = new Date();
+    const japanTimeParts = new Intl.DateTimeFormat("ja-JP", {
+        timeZone: "Asia/Tokyo",
+        hour: "2-digit",
+        hour12: false,
+    }).formatToParts(today);
+    const japanHour = Number(
+        japanTimeParts.find((part) => part.type === "hour")?.value ?? "0",
+    );
     const month = today.getMonth() + 1;
     const winterStartMonth = dayUseSetting?.winterStartMonth ?? 12;
     const winterEndMonth = dayUseSetting?.winterEndMonth ?? 3;
@@ -87,7 +95,8 @@ export function DayUse() {
         isWinter ||
         dayUseIsLodgingBooked ||
         dayUseIsBooked ||
-        dayUseAfterCancellationClosed;
+        dayUseAfterCancellationClosed ||
+        japanHour >= 13;
     const ticketUnitPrice = dayUseSetting?.ticketUnitPrice ?? 2000;
     const plans = defaultPlans.map((plan) => {
         const tickets =
@@ -99,6 +108,11 @@ export function DayUse() {
         const price = tickets * ticketUnitPrice;
         return {
             ...plan,
+            unavailable:
+                (japanHour >= 9 &&
+                    (plan.key === "morning" || plan.key === "full_day")) ||
+                (japanHour >= 13 && plan.key === "afternoon") ||
+                (dayUseAfternoonOnly && plan.key !== "afternoon"),
             tickets,
             price: `${price.toLocaleString("ja-JP")}円`,
         };
@@ -272,13 +286,11 @@ export function DayUse() {
                                                         selectPlan(plan)
                                                     }
                                                     disabled={
-                                                        dayUseAfternoonOnly &&
-                                                        plan.key !== "afternoon"
+                                                        plan.unavailable
                                                     }
                                                 >
-                                                    {dayUseAfternoonOnly &&
-                                                    plan.key !== "afternoon"
-                                                        ? "午後プランのみ予約可能"
+                                                    {plan.unavailable
+                                                        ? "受付終了"
                                                         : "この時間で予約する"}
                                                 </button>
                                             </article>

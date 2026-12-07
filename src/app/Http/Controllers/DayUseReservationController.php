@@ -22,10 +22,24 @@ class DayUseReservationController extends Controller
         ]);
         $useDate = today()->toDateString();
         $setting = DayUseSetting::current();
+        $japanNow = now('Asia/Tokyo');
 
         if ($setting->isWinterMonth(today()->month)) {
             throw ValidationException::withMessages([
                 'plan' => '冬季休業期間のため予約できません。',
+            ]);
+        }
+
+        if ($japanNow->gte(today('Asia/Tokyo')->setTime(13, 0))) {
+            throw ValidationException::withMessages([
+                'plan' => '午後13:00を過ぎているため、本日の時間貸し予約はできません。',
+            ]);
+        }
+
+        if (in_array($validated['plan'], ['morning', 'full_day'], true)
+            && $japanNow->gte(today('Asia/Tokyo')->setTime(9, 0))) {
+            throw ValidationException::withMessages([
+                'plan' => '午前9:00を過ぎているため、午前・1日プランは予約できません。',
             ]);
         }
 
@@ -71,7 +85,7 @@ class DayUseReservationController extends Controller
                 ->where('status', 'cancelled')
                 ->exists();
 
-            if ($hasCancelledToday && now()->gte(today()->setTime(13, 0))) {
+            if ($hasCancelledToday && now('Asia/Tokyo')->gte(today('Asia/Tokyo')->setTime(13, 0))) {
                 throw ValidationException::withMessages([
                     'plan' => '午後13:00を過ぎているため、本日の予約はできません。',
                 ]);

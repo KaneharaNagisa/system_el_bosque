@@ -723,20 +723,65 @@ class MemberPortalTest extends TestCase
             'winter_end_month' => 3,
         ]);
         $user = User::factory()->create(['status' => 'active']);
+        Carbon::setTestNow(Carbon::parse('2026-12-06 23:00:00', 'UTC'));
 
-        $this->actingAs($user, 'dayuse')
-            ->post('/dayuse/reservations', ['plan' => 'morning'])
-            ->assertRedirect('/dayuse/mypage')
-            ->assertSessionHasNoErrors();
+        try {
+            $this->actingAs($user, 'dayuse')
+                ->post('/dayuse/reservations', ['plan' => 'morning'])
+                ->assertRedirect('/dayuse/mypage')
+                ->assertSessionHasNoErrors();
 
-        $this->actingAs($user, 'dayuse')
-            ->post('/dayuse/reservations', ['plan' => 'afternoon'])
-            ->assertSessionHasErrors('plan');
+            $this->actingAs($user, 'dayuse')
+                ->post('/dayuse/reservations', ['plan' => 'afternoon'])
+                ->assertSessionHasErrors('plan');
 
-        $reservation = DayUseReservation::where('user_id', $user->id)->firstOrFail();
-        $this->assertSame('confirmed', $reservation->status);
-        $this->assertSame(today()->toDateString(), $reservation->use_date->toDateString());
-        $this->assertDatabaseCount('day_use_reservations', 1);
+            $reservation = DayUseReservation::where('user_id', $user->id)->firstOrFail();
+            $this->assertSame('confirmed', $reservation->status);
+            $this->assertSame(today()->toDateString(), $reservation->use_date->toDateString());
+            $this->assertDatabaseCount('day_use_reservations', 1);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_dayuse_morning_and_full_day_close_at_nine_in_japan_time(): void
+    {
+        DayUseSetting::current()->update([
+            'winter_start_month' => 1,
+            'winter_end_month' => 3,
+        ]);
+        $user = User::factory()->create(['status' => 'active']);
+        Carbon::setTestNow(Carbon::parse('2026-12-07 00:00:00', 'UTC'));
+
+        try {
+            $this->actingAs($user, 'dayuse')
+                ->post('/dayuse/reservations', ['plan' => 'morning'])
+                ->assertSessionHasErrors('plan');
+
+            $this->assertSame(0, DayUseReservation::count());
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_dayuse_all_plans_close_at_thirteen_in_japan_time(): void
+    {
+        DayUseSetting::current()->update([
+            'winter_start_month' => 1,
+            'winter_end_month' => 3,
+        ]);
+        $user = User::factory()->create(['status' => 'active']);
+        Carbon::setTestNow(Carbon::parse('2026-12-07 04:00:00', 'UTC'));
+
+        try {
+            $this->actingAs($user, 'dayuse')
+                ->post('/dayuse/reservations', ['plan' => 'afternoon'])
+                ->assertSessionHasErrors('plan');
+
+            $this->assertSame(0, DayUseReservation::count());
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_dayuse_reservation_blocks_lodging_reservation_on_same_date(): void
