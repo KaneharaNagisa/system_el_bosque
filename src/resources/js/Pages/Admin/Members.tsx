@@ -50,6 +50,8 @@ interface Member {
     registeredAt: string;
     lastLoginAt?: string;
     status: string;
+    lodgingUsageCount: number;
+    dayUseUsageCount: number;
 }
 
 interface MemberEditForm {
@@ -69,6 +71,8 @@ interface MemberEditForm {
     petBreed: string;
     petBreed2: string;
     status: "active" | "withdrawn";
+    lodgingUsageCount: number;
+    dayUseUsageCount: number;
 }
 
 const petLabels: Record<string, string> = {
@@ -110,6 +114,8 @@ const emptyNewForm = {
     password: "",
     passwordConfirmation: "",
     status: "active",
+    lodgingUsageCount: 0,
+    dayUseUsageCount: 0,
 };
 
 export default function Members({
@@ -149,6 +155,8 @@ export default function Members({
         petBreed: "",
         petBreed2: "",
         status: "active",
+        lodgingUsageCount: 0,
+        dayUseUsageCount: 0,
     });
     const [editSaved, setEditSaved] = useState(false);
     const [editErrors, setEditErrors] = useState<Record<string, string>>({});
@@ -192,6 +200,8 @@ export default function Members({
             petBreed: member.petBreed ?? "",
             petBreed2: member.petBreed2 ?? "",
             status: member.status === "withdrawn" ? "withdrawn" : "active",
+            lodgingUsageCount: member.lodgingUsageCount,
+            dayUseUsageCount: member.dayUseUsageCount,
         });
         setEditSaved(false);
         setEditErrors({});
@@ -242,6 +252,8 @@ export default function Members({
                         ? editForm.petBreed2.trim() || null
                         : null,
                 status: editForm.status,
+                lodging_usage_count: editForm.lodgingUsageCount,
+                day_use_usage_count: editForm.dayUseUsageCount,
             },
             {
                 onSuccess: () => {
@@ -385,6 +397,8 @@ export default function Members({
                 how_found: newForm.howFound.trim() || null,
                 expectations: newForm.expectations.trim() || null,
                 status: newForm.status,
+                lodging_usage_count: newForm.lodgingUsageCount,
+                day_use_usage_count: newForm.dayUseUsageCount,
                 password: newForm.password,
                 password_confirmation: newForm.passwordConfirmation,
             },
@@ -571,6 +585,12 @@ export default function Members({
                                     <th className="text-left px-4 py-3 text-xs text-gray-500">
                                         ペット
                                     </th>
+                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
+                                        宿泊利用
+                                    </th>
+                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
+                                        時間貸し利用
+                                    </th>
                                     <th
                                         className="text-left px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                         onClick={() =>
@@ -615,6 +635,12 @@ export default function Members({
                                         <td className="px-4 py-3 text-sm text-gray-600">
                                             {petLabels[m.hasPet] || m.hasPet}
                                         </td>
+                                        <td className="px-4 py-3 text-center text-sm text-gray-600">
+                                            {m.lodgingUsageCount}回
+                                        </td>
+                                        <td className="px-4 py-3 text-center text-sm text-gray-600">
+                                            {m.dayUseUsageCount}回
+                                        </td>
                                         <td className="px-4 py-3 text-sm text-gray-600">
                                             {m.registeredAt}
                                         </td>
@@ -652,7 +678,7 @@ export default function Members({
                                 {pagination.pageItems.length === 0 && (
                                     <tr>
                                         <td
-                                            colSpan={8}
+                                            colSpan={10}
                                             className="px-6 py-8 text-center text-sm text-gray-400"
                                         >
                                             会員データがありません
@@ -944,6 +970,46 @@ export default function Members({
                                             <option value="active">利用中</option>
                                             <option value="withdrawn">退会</option>
                                         </select>
+                                    </label>
+                                    <label className="text-xs text-gray-600">
+                                        宿泊利用回数
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={editForm.lodgingUsageCount}
+                                            onChange={(event) =>
+                                                setEF(
+                                                    "lodgingUsageCount",
+                                                    Math.max(
+                                                        0,
+                                                        Number(
+                                                            event.target.value,
+                                                        ),
+                                                    ),
+                                                )
+                                            }
+                                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                        />
+                                    </label>
+                                    <label className="text-xs text-gray-600">
+                                        時間貸し利用回数
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={editForm.dayUseUsageCount}
+                                            onChange={(event) =>
+                                                setEF(
+                                                    "dayUseUsageCount",
+                                                    Math.max(
+                                                        0,
+                                                        Number(
+                                                            event.target.value,
+                                                        ),
+                                                    ),
+                                                )
+                                            }
+                                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                        />
                                     </label>
                                 </div>
                                 <label className="block text-xs text-gray-600">
@@ -1682,6 +1748,54 @@ export default function Members({
                                                     </button>
                                                 ))}
                                             </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <label className="block text-xs text-gray-600">
+                                                宿泊利用回数
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    value={
+                                                        newForm.lodgingUsageCount
+                                                    }
+                                                    onChange={(event) =>
+                                                        setNF(
+                                                            "lodgingUsageCount",
+                                                            Math.max(
+                                                                0,
+                                                                Number(
+                                                                    event.target
+                                                                        .value,
+                                                                ),
+                                                            ),
+                                                        )
+                                                    }
+                                                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                                />
+                                            </label>
+                                            <label className="block text-xs text-gray-600">
+                                                時間貸し利用回数
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    value={
+                                                        newForm.dayUseUsageCount
+                                                    }
+                                                    onChange={(event) =>
+                                                        setNF(
+                                                            "dayUseUsageCount",
+                                                            Math.max(
+                                                                0,
+                                                                Number(
+                                                                    event.target
+                                                                        .value,
+                                                                ),
+                                                            ),
+                                                        )
+                                                    }
+                                                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                                />
+                                            </label>
                                         </div>
                                     </div>
                                 </section>

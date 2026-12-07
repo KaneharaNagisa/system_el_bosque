@@ -44,6 +44,8 @@ class MemberController extends Controller
                 'created_at',
                 'last_login_at',
                 'status',
+                'lodging_usage_count',
+                'day_use_usage_count',
             ])
             ->orderBy('created_at', 'desc')
             ->get()
@@ -68,6 +70,8 @@ class MemberController extends Controller
                 'registeredAt'  => $u->created_at->format('Y-m-d'),
                 'lastLoginAt'   => $u->last_login_at?->format('Y-m-d'),
                 'status'        => $u->status ?? 'active',
+                'lodgingUsageCount' => $u->lodging_usage_count,
+                'dayUseUsageCount' => $u->day_use_usage_count,
             ]);
 
         return Inertia::render('Admin/Members', [
@@ -114,6 +118,8 @@ class MemberController extends Controller
             'how_found'      => ['nullable', 'string', 'max:255'],
             'expectations'   => ['nullable', 'string'],
             'status'         => ['nullable', 'in:active,withdrawn'],
+            'lodging_usage_count' => ['nullable', 'integer', 'min:0'],
+            'day_use_usage_count' => ['nullable', 'integer', 'min:0'],
         ], [
             'nickname.unique' => 'このニックネームは既に登録されています。',
             'email.unique' => 'このメールアドレスは既に登録されています。',
@@ -152,6 +158,8 @@ class MemberController extends Controller
             'how_found'      => ['nullable', 'string', 'max:255'],
             'expectations'   => ['nullable', 'string'],
             'status'         => ['required', 'in:active,withdrawn'],
+            'lodging_usage_count' => ['required', 'integer', 'min:0'],
+            'day_use_usage_count' => ['required', 'integer', 'min:0'],
         ], [
             'nickname.unique' => 'このニックネームは既に登録されています。',
             'email.unique' => 'このメールアドレスは既に登録されています。',

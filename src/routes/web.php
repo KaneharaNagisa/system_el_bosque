@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\AvailabilityController;
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\CancelPolicyController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DayUseReservationController;
+use App\Http\Controllers\Admin\DayUseSettingController;
 use App\Http\Controllers\Admin\ExperienceController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\ImageAssetController;
@@ -113,6 +115,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/reservations/{id}/experiences', [ReservationController::class, 'updateExperiences'])->name('reservations.experiences');
         Route::patch('/reservations/{id}/support', [ReservationController::class, 'updateSupport'])->name('reservations.support');
         Route::patch('/reservations/{id}/adjustment', [ReservationController::class, 'updateAdjustment'])->name('reservations.adjustment');
+
+        // 時間貸し予約管理
+        Route::get('/day-use/reservations', [DayUseReservationController::class, 'index'])->name('day-use.reservations.index');
+        Route::post('/day-use/reservations', [DayUseReservationController::class, 'store'])->name('day-use.reservations.store');
+        Route::patch('/day-use/reservations/{id}', [DayUseReservationController::class, 'update'])->name('day-use.reservations.update');
+        Route::patch('/day-use/reservations/{id}/status', [DayUseReservationController::class, 'updateStatus'])->name('day-use.reservations.status');
+
+        // 時間貸しマスタ管理
+        Route::get('/master/day-use/pricing', [DayUseSettingController::class, 'index'])->name('master.day-use.pricing.index');
+        Route::patch('/master/day-use/pricing', [DayUseSettingController::class, 'update'])->name('master.day-use.pricing.update');
 
         // 請求管理
         Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');

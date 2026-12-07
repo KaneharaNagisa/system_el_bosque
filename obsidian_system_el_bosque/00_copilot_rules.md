@@ -71,6 +71,12 @@ docker compose exec app npm run build
 - DBなどは管理画面側の情報を利用してください。すでにDB接続している箇所は変更しないでください。
 - 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\dayuseの仕様を書き換えてください。
 
+### プロンプトの頭に「仕様追加 管理画面」と記載があった場合
+
+- 既存の管理画面構成・コンポーネント・DB接続方式を優先して利用してください。
+- 管理画面一覧は1ページ最大15件とし、16件以上ではページネーションを表示してください。
+- 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\adminの仕様を書き換えてください。
+
 ## 仕様変更
 
 ### プロンプトの頭に「仕様変更」と記載があった場合

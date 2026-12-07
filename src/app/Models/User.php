@@ -43,6 +43,8 @@ class User extends Authenticatable
         'expectations',
         'status',
         'last_login_at',
+        'lodging_usage_count',
+        'day_use_usage_count',
     ];
 
     /**
@@ -74,5 +76,10 @@ class User extends Authenticatable
     public function reservations(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Reservation::class);
+    }
+
+    public function dayUseReservations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(DayUseReservation::class);
     }
 }

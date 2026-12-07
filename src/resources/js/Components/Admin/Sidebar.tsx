@@ -17,6 +17,8 @@ import {
     BarChart3,
     Images,
     MapPin,
+    CalendarClock,
+    Settings2,
 } from "lucide-react";
 import type { SharedProps } from "../../types";
 
@@ -25,6 +27,8 @@ export type AdminPage =
     | "kpi"
     | "members"
     | "reservations"
+    | "day-use-reservations"
+    | "day-use-pricing"
     | "billing"
     | "news"
     | "pages"
@@ -89,6 +93,12 @@ export default function AdminSidebar({
             path: "/admin/reservations",
         },
         {
+            id: "day-use-reservations" as const,
+            label: "時間貸し管理",
+            icon: CalendarClock,
+            path: "/admin/day-use/reservations",
+        },
+        {
             id: "billing" as const,
             label: "請求管理",
             icon: CreditCard,
@@ -150,8 +160,12 @@ export default function AdminSidebar({
     const isMasterPageActive = masterSubMenuItems.some(
         (item) => item.id === currentPage,
     );
+    const isDayUseMasterPageActive = currentPage === "day-use-pricing";
     const [isMasterMenuOpen, setIsMasterMenuOpen] =
         useState(isMasterPageActive);
+    const [isDayUseMasterMenuOpen, setIsDayUseMasterMenuOpen] = useState(
+        isDayUseMasterPageActive,
+    );
     const isMenuCollapsed = isCollapsed && !isMobileOpen;
 
     useEffect(() => {
@@ -267,6 +281,85 @@ export default function AdminSidebar({
 
             <nav className="flex-1 py-4 overflow-y-auto">
                 {menuItems.map(renderMenuItem)}
+
+                {!isMenuCollapsed ? (
+                    <>
+                        <button
+                            onClick={() =>
+                                setIsDayUseMasterMenuOpen(
+                                    !isDayUseMasterMenuOpen,
+                                )
+                            }
+                            className="relative flex w-full items-center gap-3 px-4 py-3 transition-colors"
+                            style={{
+                                backgroundColor: isDayUseMasterPageActive
+                                    ? "#2c976c"
+                                    : "transparent",
+                                color: isDayUseMasterPageActive
+                                    ? "#ffffff"
+                                    : "#c8ddd0",
+                            }}
+                        >
+                            <Settings2 className="h-5 w-5 shrink-0" />
+                            <span className="text-sm">時間貸マスタ管理</span>
+                            <ChevronDown
+                                className={cn(
+                                    "ml-auto h-5 w-5 transition-transform",
+                                    isDayUseMasterMenuOpen
+                                        ? "rotate-180"
+                                        : "",
+                                )}
+                            />
+                        </button>
+                        {isDayUseMasterMenuOpen && (
+                            <div
+                                style={{
+                                    backgroundColor: "rgba(10,33,5,0.6)",
+                                }}
+                            >
+                                <button
+                                    onClick={() => {
+                                        router.visit(
+                                            "/admin/master/day-use/pricing",
+                                        );
+                                        onClose();
+                                    }}
+                                    className="relative flex w-full items-center py-2.5 pl-12 pr-4 text-sm"
+                                    style={{
+                                        backgroundColor:
+                                            isDayUseMasterPageActive
+                                                ? "#2c976c"
+                                                : "transparent",
+                                        color: isDayUseMasterPageActive
+                                            ? "#ffffff"
+                                            : "#c8ddd0",
+                                    }}
+                                >
+                                    料金設定
+                                </button>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <button
+                        onClick={() => {
+                            router.visit("/admin/master/day-use/pricing");
+                            onClose();
+                        }}
+                        className="flex w-full items-center justify-center px-4 py-3"
+                        style={{
+                            backgroundColor: isDayUseMasterPageActive
+                                ? "#2c976c"
+                                : "transparent",
+                            color: isDayUseMasterPageActive
+                                ? "#ffffff"
+                                : "#c8ddd0",
+                        }}
+                        aria-label="時間貸し料金設定"
+                    >
+                        <Settings2 className="h-5 w-5" />
+                    </button>
+                )}
 
                 {/* マスタ管理 */}
                 {!isMenuCollapsed ? (

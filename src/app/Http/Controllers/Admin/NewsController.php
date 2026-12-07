@@ -21,6 +21,7 @@ class NewsController extends Controller
                 'title'       => $n->title,
                 'content'     => $n->content,
                 'target'      => $n->target,
+                'isDayUseTarget' => $n->is_day_use_target,
                 'status'      => $n->status,
                 'publishDate' => $n->publish_date?->format('Y-m-d'),
                 'createdAt'   => $n->created_at->format('Y-m-d'),
@@ -37,9 +38,10 @@ class NewsController extends Controller
             'target'       => ['required', 'in:top,mypage,both'],
             'status'       => ['required', 'in:published,draft'],
             'publish_date' => ['nullable', 'date'],
+            'is_day_use_target' => ['required', 'boolean'],
         ]);
 
-        News::create($request->only('title', 'content', 'target', 'status', 'publish_date'));
+        News::create($request->only('title', 'content', 'target', 'is_day_use_target', 'status', 'publish_date'));
 
         return back()->with('message', 'お知らせを作成しました');
     }
@@ -52,9 +54,10 @@ class NewsController extends Controller
             'target'       => ['required', 'in:top,mypage,both'],
             'status'       => ['required', 'in:published,draft'],
             'publish_date' => ['nullable', 'date'],
+            'is_day_use_target' => ['required', 'boolean'],
         ]);
 
-        News::findOrFail($id)->update($request->only('title', 'content', 'target', 'status', 'publish_date'));
+        News::findOrFail($id)->update($request->only('title', 'content', 'target', 'is_day_use_target', 'status', 'publish_date'));
 
         return back()->with('message', 'お知らせを更新しました');
     }

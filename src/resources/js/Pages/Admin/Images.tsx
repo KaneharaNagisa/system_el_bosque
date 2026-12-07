@@ -68,6 +68,8 @@ const defaultImages: Record<string, string> = {
     "area.lake": areaLake,
     "area.autumn":
         "https://images.unsplash.com/photo-1610238115729-2d54b7aa8498?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&w=1080",
+    "dayuse.hero":
+        "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=1080&q=80",
 };
 
 export default function Images({
@@ -91,6 +93,7 @@ export default function Images({
         { key: "home", label: "トップページ" },
         { key: "about", label: "施設紹介" },
         { key: "area", label: "周辺情報" },
+        { key: "dayuse", label: "時間貸し" },
     ];
 
     const upload = async (item: ImageAsset, file: File) => {

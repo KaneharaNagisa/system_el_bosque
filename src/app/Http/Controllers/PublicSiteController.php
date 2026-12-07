@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Availability;
+use App\Models\DayUseSetting;
 use App\Models\Contact;
 use App\Models\Experience;
 use App\Models\FacilityGalleryItem;
@@ -57,6 +58,7 @@ class PublicSiteController extends Controller
                 ->whereDate('check_in', '<=', today())
                 ->whereDate('check_out', '>', today())
                 ->exists(),
+            'dayUseSetting' => $page === 'dayuse' ? DayUseSetting::current()->toFrontend() : null,
             'images' => $images->mapWithKeys(function (ImageAsset $image) {
                 $variants = $image->variants ?? [];
                 return [$image->key => [
@@ -111,7 +113,7 @@ class PublicSiteController extends Controller
 
     private function news(string $page): array
     {
-        if (!in_array($page, ['home', 'mypage', 'news'], true)) {
+        if (!in_array($page, ['home', 'mypage', 'news', 'dayuse'], true)) {
             return [];
         }
 
@@ -119,7 +121,9 @@ class PublicSiteController extends Controller
             ->where('status', 'published')
             ->whereDate('publish_date', '<=', today());
 
-        if ($page !== 'news') {
+        if ($page === 'dayuse') {
+            $query->where('is_day_use_target', true);
+        } elseif ($page !== 'news') {
             $target = $page === 'home' ? 'top' : 'mypage';
             $query->whereIn('target', [$target, 'both']);
         } elseif (!Auth::check()) {

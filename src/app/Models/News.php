@@ -10,6 +10,7 @@ class News extends Model
         'title',
         'content',
         'target',
+        'is_day_use_target',
         'status',
         'publish_date',
     ];
@@ -18,6 +19,7 @@ class News extends Model
     {
         return [
             'publish_date' => 'date',
+            'is_day_use_target' => 'boolean',
         ];
     }
 }

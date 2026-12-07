@@ -12,15 +12,16 @@ interface NewsItem {
     title: string;
     content: string;
     target: string;
+    isDayUseTarget: boolean;
     status: string;
     publishDate?: string;
     createdAt: string;
 }
 
 const targetLabels: Record<string, string> = {
-    top: "トップページ",
-    mypage: "マイページ",
-    both: "両方",
+    top: "一般向け",
+    mypage: "会員向け",
+    both: "一般・会員向け",
 };
 
 export default function News({ news }: { news: NewsItem[] }) {
@@ -31,6 +32,7 @@ export default function News({ news }: { news: NewsItem[] }) {
         title: "",
         content: "",
         target: "both",
+        is_day_use_target: false,
         status: "draft",
         publishDate: "",
     });
@@ -41,6 +43,7 @@ export default function News({ news }: { news: NewsItem[] }) {
             title: "",
             content: "",
             target: "both",
+            is_day_use_target: false,
             status: "draft",
             publishDate: new Date().toISOString().split("T")[0],
         });
@@ -53,6 +56,7 @@ export default function News({ news }: { news: NewsItem[] }) {
             title: item.title,
             content: item.content,
             target: item.target,
+            is_day_use_target: item.isDayUseTarget,
             status: item.status,
             publishDate: item.publishDate || "",
         });
@@ -143,6 +147,11 @@ export default function News({ news }: { news: NewsItem[] }) {
                                         </td>
                                         <td className="px-4 py-3 text-sm text-gray-600">
                                             {targetLabels[n.target] || n.target}
+                                            {n.isDayUseTarget && (
+                                                <span className="ml-1 block text-xs text-[#2c976c]">
+                                                    時間貸し向け
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-4 py-3 text-center">
                                             <span
@@ -252,7 +261,7 @@ export default function News({ news }: { news: NewsItem[] }) {
                                         rows={6}
                                     />
                                 </div>
-                                <div className="grid grid-cols-3 gap-3">
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                                     <div>
                                         <label className="text-xs text-gray-600 mb-1 block">
                                             表示場所
@@ -267,12 +276,14 @@ export default function News({ news }: { news: NewsItem[] }) {
                                             }
                                             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
                                         >
-                                            <option value="both">両方</option>
+                                            <option value="both">
+                                                一般・会員向け
+                                            </option>
                                             <option value="top">
-                                                トップページ
+                                                一般向け
                                             </option>
                                             <option value="mypage">
-                                                マイページ
+                                                会員向け
                                             </option>
                                         </select>
                                     </div>
@@ -315,6 +326,20 @@ export default function News({ news }: { news: NewsItem[] }) {
                                         />
                                     </div>
                                 </div>
+                                <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.is_day_use_target}
+                                        onChange={(event) =>
+                                            setFormData((current) => ({
+                                                ...current,
+                                                is_day_use_target:
+                                                    event.target.checked,
+                                            }))
+                                        }
+                                    />
+                                    時間貸し向けにも公開する
+                                </label>
                             </div>
                             <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
                                 <button

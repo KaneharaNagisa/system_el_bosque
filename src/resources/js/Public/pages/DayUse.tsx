@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { Link } from "../router";
 import "../../../css/dayuse.css";
 
-const plans = [
+const defaultPlans = [
     {
         name: "午前プラン",
         time: "9:00 〜 12:00（3時間）",
@@ -27,10 +27,28 @@ const plans = [
 
 type DayUseProps = {
     dayUseIsLodgingBooked?: boolean;
+    dayUseSetting?: {
+        morningTicketCount: number;
+        afternoonTicketCount: number;
+        fullDayTicketCount: number;
+        ticketUnitPrice: number;
+    } | null;
+    images?: Record<string, { url: string }>;
+    news?: Array<{
+        id: number;
+        title: string;
+        content: string;
+        publish_date: string;
+    }>;
 };
 
 export function DayUse() {
-    const { dayUseIsLodgingBooked = false } = usePage<DayUseProps>().props;
+    const {
+        dayUseIsLodgingBooked = false,
+        dayUseSetting,
+        images = {},
+        news = [],
+    } = usePage<DayUseProps>().props;
     const { isLoggedIn } = useAuth();
     const [selectedPlan, setSelectedPlan] = useState<
         (typeof plans)[number] | null
@@ -46,6 +64,21 @@ export function DayUse() {
         weekday: "short",
     }).format(today);
     const bookingUnavailable = isWinter || dayUseIsLodgingBooked;
+    const ticketUnitPrice = dayUseSetting?.ticketUnitPrice ?? 2000;
+    const plans = defaultPlans.map((plan) => {
+        const tickets =
+            plan.name === "午前プラン"
+                ? (dayUseSetting?.morningTicketCount ?? 1)
+                : plan.name === "午後プラン"
+                  ? (dayUseSetting?.afternoonTicketCount ?? 1)
+                  : (dayUseSetting?.fullDayTicketCount ?? 2);
+        const price = tickets * ticketUnitPrice;
+        return {
+            ...plan,
+            tickets,
+            price: `${price.toLocaleString("ja-JP")}円`,
+        };
+    });
 
     return (
         <div className="dayuse-page">
@@ -63,7 +96,16 @@ export function DayUse() {
             </header>
 
             <main id="top">
-                <section className="dayuse-hero">
+                <section
+                    className="dayuse-hero"
+                    style={
+                        images["dayuse.hero"]?.url
+                            ? {
+                                  backgroundImage: `linear-gradient(rgba(62, 47, 40, 0.48), rgba(62, 47, 40, 0.68)), url("${images["dayuse.hero"].url}")`,
+                              }
+                            : undefined
+                    }
+                >
                     <span className="dayuse-hero-badge">
                         営業期間：4月〜11月（当日限定・一棟貸切）
                     </span>
@@ -140,9 +182,19 @@ export function DayUse() {
                                             </small>
                                         </p>
                                         <div className="dayuse-ticket-box">
-                                            <strong>回数券（6枚綴り）：12,000円</strong>
+                                            <strong>
+                                                回数券（6枚綴り）：
+                                                {(
+                                                    ticketUnitPrice * 6
+                                                ).toLocaleString("ja-JP")}
+                                                円
+                                            </strong>
                                             <small>
-                                                ※1枚あたり2,000円 ／
+                                                ※1枚あたり
+                                                {ticketUnitPrice.toLocaleString(
+                                                    "ja-JP",
+                                                )}
+                                                円 ／
                                                 サービス（割引）なし ／ 有効期限なし
                                             </small>
                                         </div>
@@ -190,16 +242,24 @@ export function DayUse() {
                     <div className="dayuse-news-box">
                         <h2>📢 時間貸しカフェからのお知らせ</h2>
                         <ul>
-                            <li>
-                                <time>2026.04.01</time>
-                                <span>営業</span>
-                                4月より時間貸しの営業を再開します。12月〜3月は冬季休業です。
-                            </li>
-                            <li>
-                                <time>2026.04.01</time>
-                                <span>設備</span>
-                                石油ストーブとエアコンを完備し、肌寒い日も快適にお過ごしいただけます。
-                            </li>
+                            {news.length > 0 ? (
+                                news.map((item) => (
+                                    <li key={item.id}>
+                                        <time>
+                                            {item.publish_date.replaceAll(
+                                                "-",
+                                                ".",
+                                            )}
+                                        </time>
+                                        <strong>{item.title}</strong>
+                                        <span>{item.content}</span>
+                                    </li>
+                                ))
+                            ) : (
+                                <li>
+                                    現在、お知らせはありません。
+                                </li>
+                            )}
                         </ul>
                     </div>
                 </section>
@@ -358,7 +418,7 @@ export function DayUse() {
 
 function TicketExample() {
     return (
-        <div className="dayuse-ticket-example">
+        <div         className="dayuse-ticket-example">
             <span>▼ 回数券のご記入例</span>
             <svg
                 viewBox="0 0 340 130"

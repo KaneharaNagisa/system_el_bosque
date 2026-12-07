@@ -36,6 +36,7 @@ class ImageAssetController extends Controller
         ['key' => 'about.stars', 'label' => '施設紹介：星空'],
         ['key' => 'area.lake', 'label' => '周辺情報：湖'],
         ['key' => 'area.autumn', 'label' => '周辺情報：秋の風景'],
+        ['key' => 'dayuse.hero', 'label' => '時間貸し：トップヒーロー背景'],
     ];
 
     public function index(): Response
