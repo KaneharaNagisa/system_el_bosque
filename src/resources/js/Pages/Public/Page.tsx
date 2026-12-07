@@ -4,6 +4,7 @@ import { AuthProvider } from "../../Public/context/AuthContext";
 import { About } from "../../Public/pages/About";
 import { Area } from "../../Public/pages/Area";
 import { Contact } from "../../Public/pages/Contact";
+import { DayUse } from "../../Public/pages/DayUse";
 import { Experiences } from "../../Public/pages/Experiences";
 import { FAQ } from "../../Public/pages/FAQ";
 import { Home } from "../../Public/pages/Home";
@@ -37,6 +38,7 @@ const pages = {
     login: Login,
     register: Register,
     contact: Contact,
+    dayuse: DayUse,
     mypage: MyPage,
     "reservation-history": ReservationHistory,
     "password-reset": PasswordReset,
@@ -59,6 +61,7 @@ const titles: Record<keyof typeof pages, string> = {
     login: "ログイン | 貸別荘エルボスケ",
     register: "会員登録 | 貸別荘エルボスケ",
     contact: "お問い合わせ | 貸別荘エルボスケ",
+    dayuse: "時間貸しカフェ | 貸別荘エルボスケ",
     mypage: "マイページ | 貸別荘エルボスケ",
     "reservation-history": "予約履歴 | 貸別荘エルボスケ",
     "password-reset": "パスワード再設定 | 貸別荘エルボスケ",
@@ -84,9 +87,13 @@ export default function PublicPage({
                     />
                 </Head>
             )}
-            <Layout>
+            {page === "dayuse" ? (
                 <CurrentPage />
-            </Layout>
+            ) : (
+                <Layout>
+                    <CurrentPage />
+                </Layout>
+            )}
         </AuthProvider>
     );
 }

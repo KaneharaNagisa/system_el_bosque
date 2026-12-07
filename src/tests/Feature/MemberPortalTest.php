@@ -496,6 +496,29 @@ class MemberPortalTest extends TestCase
                 ->where('news.1.id', $topNews->id));
     }
 
+    public function test_dayuse_page_reports_today_lodging_reservation(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        Reservation::create([
+            'reservation_code' => 'RSV-TEST0002',
+            'user_id' => $user->id,
+            'check_in' => today()->toDateString(),
+            'check_out' => today()->addDay()->toDateString(),
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+        ]);
+
+        $this->get('/dayuse')
+            ->assertOk()
+            ->assertInertia(fn(Assert $page) => $page
+                ->component('Public/Page')
+                ->where('page', 'dayuse')
+                ->where('dayUseIsLodgingBooked', true));
+    }
+
     public function test_authenticated_news_list_includes_member_only_announcements(): void
     {
         $user = User::factory()->create(['status' => 'active']);

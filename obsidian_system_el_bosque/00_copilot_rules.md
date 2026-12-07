@@ -62,9 +62,23 @@ docker compose exec app npm run build
 - DBなどは管理画面側の情報を利用してください。すでにDB接続している箇所は変更しないでください。
 - 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\enduserの仕様を書き換えてください。
 
+### プロンプトの頭に「仕様追加 エンドユーザー画面 時間貸し」と記載があった場合
+
+- system_el_bosque\design_temp内のソースは変更しないでください。
+- 管理画面側のソースは変更しないでください。
+- system_el_bosque\design_temp内のソースをsystem_el_bosque\src内に反映してください。
+- エンドユーザー側のレスポンシブ対応（ブレイクポイント）も反映してください。
+- DBなどは管理画面側の情報を利用してください。すでにDB接続している箇所は変更しないでください。
+- 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\dayuseの仕様を書き換えてください。
+
 ## 仕様変更
 
 ### プロンプトの頭に「仕様変更」と記載があった場合
 
 - 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\adminの仕様を書き換えてください。
 - 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\enduserの仕様を書き換えてください。
+
+### プロンプトの頭に「仕様変更 時間貸し」と記載があった場合
+
+- 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\adminの仕様を書き換えてください。
+- 変更内容に合わせてsystem_el_bosque\obsidian_system_el_bosque\01_project_spec\dayuseの仕様を書き換えてください。

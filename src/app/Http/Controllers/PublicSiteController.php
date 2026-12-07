@@ -52,6 +52,11 @@ class PublicSiteController extends Controller
             'availability' => $this->availability($page),
             'fixedPage' => $fixedPage,
             'pricingSetting' => $usesPricing ? PricingSetting::current()->toFrontend() : null,
+            'dayUseIsLodgingBooked' => $page === 'dayuse' && Reservation::query()
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereDate('check_in', '<=', today())
+                ->whereDate('check_out', '>', today())
+                ->exists(),
             'images' => $images->mapWithKeys(function (ImageAsset $image) {
                 $variants = $image->variants ?? [];
                 return [$image->key => [

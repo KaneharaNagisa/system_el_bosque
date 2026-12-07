@@ -1,0 +1,457 @@
+import { usePage } from "@inertiajs/react";
+import { useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import { Link } from "../router";
+import "../../../css/dayuse.css";
+
+const plans = [
+    {
+        name: "午前プラン",
+        time: "9:00 〜 12:00（3時間）",
+        tickets: 1,
+        price: "2,000円",
+    },
+    {
+        name: "午後プラン",
+        time: "13:00 〜 16:00（3時間）",
+        tickets: 1,
+        price: "2,000円",
+    },
+    {
+        name: "1日ゆったりプラン",
+        time: "9:00 〜 16:00（7時間）",
+        tickets: 2,
+        price: "4,000円",
+    },
+] as const;
+
+type DayUseProps = {
+    dayUseIsLodgingBooked?: boolean;
+};
+
+export function DayUse() {
+    const { dayUseIsLodgingBooked = false } = usePage<DayUseProps>().props;
+    const { isLoggedIn } = useAuth();
+    const [selectedPlan, setSelectedPlan] = useState<
+        (typeof plans)[number] | null
+    >(null);
+    const [authMode, setAuthMode] = useState<"register" | "login">("register");
+    const today = new Date();
+    const month = today.getMonth() + 1;
+    const isWinter = month >= 12 || month <= 3;
+    const dateLabel = new Intl.DateTimeFormat("ja-JP", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        weekday: "short",
+    }).format(today);
+    const bookingUnavailable = isWinter || dayUseIsLodgingBooked;
+
+    return (
+        <div className="dayuse-page">
+            <header className="dayuse-header">
+                <a href="#top" className="dayuse-logo">
+                    El Bosque
+                    <span>時間貸しカフェ</span>
+                </a>
+                <Link
+                    to={isLoggedIn ? "/mypage" : "/login?redirect=/dayuse"}
+                    className="dayuse-header-button"
+                >
+                    {isLoggedIn ? "マイページ" : "ログイン / 登録"}
+                </Link>
+            </header>
+
+            <main id="top">
+                <section className="dayuse-hero">
+                    <span className="dayuse-hero-badge">
+                        営業期間：4月〜11月（当日限定・一棟貸切）
+                    </span>
+                    <h1>
+                        森のログハウスで、
+                        <br />
+                        のんびりお茶の時間を。
+                    </h1>
+                    <p>
+                        長野県阿南町新野・巣山湖畔。宿泊予約のない日だけ、あなただけのプライベートカフェとしてご利用いただけます。
+                    </p>
+                    <a href="#booking" className="dayuse-button dayuse-button-caramel">
+                        本日の空き枠を見る
+                    </a>
+                </section>
+
+                <section id="booking" className="dayuse-container">
+                    <div className="dayuse-section-header">
+                        <span>TODAY'S RESERVATION</span>
+                        <h2>本日の時間貸し予約</h2>
+                    </div>
+
+                    {isWinter ? (
+                        <div className="dayuse-winter-card">
+                            <span>❄️ 冬季休業期間（12月〜3月）</span>
+                            <h3>現在、冬季休業中です</h3>
+                            <p>
+                                12月〜3月は積雪や路面凍結によりログハウスまでの道中が危険なため、時間貸しの営業をお休みしています。
+                            </p>
+                            <strong>
+                                4月より営業を再開します。春にお会いできるのを楽しみにしています。
+                            </strong>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="dayuse-today-banner">
+                                <div>
+                                    <small>ご利用可能日（当日のみ）</small>
+                                    <strong>{dateLabel}</strong>
+                                </div>
+                                <span
+                                    className={
+                                        dayUseIsLodgingBooked
+                                            ? "dayuse-status-pill is-unavailable"
+                                            : "dayuse-status-pill"
+                                    }
+                                >
+                                    {dayUseIsLodgingBooked
+                                        ? "本日 宿泊予約あり"
+                                        : "● 本日予約受付中"}
+                                </span>
+                            </div>
+
+                            {dayUseIsLodgingBooked ? (
+                                <div className="dayuse-winter-card dayuse-booked-card">
+                                    <h3>本日は時間貸しをご利用いただけません</h3>
+                                    <p>
+                                        本日は宿泊予約が入っているため、時間貸し枠はすべて停止しています。
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="dayuse-payment-notice">
+                                        <strong>🎫 ご利用料金・回数券について</strong>
+                                        <p>
+                                            ・<b>初回のみ無料</b>でお試しいただけます。
+                                            <br />
+                                            ・2回目以降は、回数券に
+                                            <b>「フルネーム」と「利用日付」</b>
+                                            を記入の上、現地の回収箱へお入れください。
+                                            <br />
+                                            <small>
+                                                ※回数券をお忘れの場合は、後日お持ちいただく形（後払い）で大丈夫です。
+                                            </small>
+                                        </p>
+                                        <div className="dayuse-ticket-box">
+                                            <strong>回数券（6枚綴り）：12,000円</strong>
+                                            <small>
+                                                ※1枚あたり2,000円 ／
+                                                サービス（割引）なし ／ 有効期限なし
+                                            </small>
+                                        </div>
+                                        <TicketExample />
+                                    </div>
+
+                                    <div className="dayuse-plan-list">
+                                        {plans.map((plan) => (
+                                            <article
+                                                className="dayuse-plan-card"
+                                                key={plan.name}
+                                            >
+                                                <div className="dayuse-plan-top">
+                                                    <div>
+                                                        <h3>{plan.name}</h3>
+                                                        <p>{plan.time}</p>
+                                                        <span>初回無料</span>
+                                                    </div>
+                                                    <div className="dayuse-plan-price">
+                                                        回数券 {plan.tickets}枚
+                                                        <small>
+                                                            （{plan.price}相当）
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className="dayuse-button dayuse-button-primary"
+                                                    onClick={() =>
+                                                        setSelectedPlan(plan)
+                                                    }
+                                                >
+                                                    この時間で予約する
+                                                </button>
+                                            </article>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+                        </>
+                    )}
+                </section>
+
+                <section className="dayuse-container dayuse-news-container">
+                    <div className="dayuse-news-box">
+                        <h2>📢 時間貸しカフェからのお知らせ</h2>
+                        <ul>
+                            <li>
+                                <time>2026.04.01</time>
+                                <span>営業</span>
+                                4月より時間貸しの営業を再開します。12月〜3月は冬季休業です。
+                            </li>
+                            <li>
+                                <time>2026.04.01</time>
+                                <span>設備</span>
+                                石油ストーブとエアコンを完備し、肌寒い日も快適にお過ごしいただけます。
+                            </li>
+                        </ul>
+                    </div>
+                </section>
+
+                <section id="features" className="dayuse-features">
+                    <div className="dayuse-container">
+                        <div className="dayuse-section-header">
+                            <span>CAFE & RELAX</span>
+                            <h2>森のカフェの楽しみ方</h2>
+                        </div>
+                        <div className="dayuse-feature-grid">
+                            <Feature
+                                icon="☕"
+                                title="お好きな飲み物で"
+                                text="キッチン・ケトル完備。お気に入りの珈琲や紅茶を持ち込んで、湖を眺めながら一息。"
+                            />
+                            <Feature
+                                icon="🌡️"
+                                title="石油ストーブ＆エアコン"
+                                text="短時間でもお部屋を快適に。薪ストーブは使用せず、石油ストーブとエアコンをご用意しています。"
+                            />
+                            <Feature
+                                icon="💻"
+                                title="Wi-Fi完備で仕事も"
+                                text="静かな森の中でのテレワークや、少人数の打ち合わせにも最適です。"
+                            />
+                            <Feature
+                                icon="🐾"
+                                title="ペット同伴OK"
+                                text="大切なペットと一緒に、気兼ねなくのんびりとした時間をお過ごしいただけます。"
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                <section id="contact" className="dayuse-container">
+                    <div className="dayuse-section-header">
+                        <span>CONTACT</span>
+                        <h2>お問合せ</h2>
+                    </div>
+                    <div className="dayuse-contact-card">
+                        <h3>お困りの際はLINE公式へ</h3>
+                        <p>
+                            ご利用中のトラブルやご不明な点は、El Bosque
+                            公式LINEよりお気軽にご連絡ください。
+                        </p>
+                        <ul>
+                            <li>当日の鍵の開け方や入室方法が分からない</li>
+                            <li>
+                                エアコンや石油ストーブなどの設備の不具合
+                            </li>
+                            <li>回数券を忘れた場合の後日持参のご相談</li>
+                            <li>その他、急なキャンセルや時間変更について</li>
+                        </ul>
+                        <a
+                            href="https://line.me/R/ti/p/@your-line-id"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="dayuse-button dayuse-button-line"
+                        >
+                            LINE公式アカウントで問い合わせる
+                        </a>
+                    </div>
+                </section>
+            </main>
+
+            <nav className="dayuse-bottom-nav" aria-label="時間貸しメニュー">
+                <a href="#booking">
+                    <span>📅</span>当日予約
+                </a>
+                <a href="#features">
+                    <span>☕</span>楽しみ方
+                </a>
+                <a href="#contact">
+                    <span>💬</span>お問合せ
+                </a>
+                <Link to={isLoggedIn ? "/mypage" : "/login?redirect=/dayuse"}>
+                    <span>👤</span>
+                    {isLoggedIn ? "マイページ" : "会員"}
+                </Link>
+            </nav>
+
+            {selectedPlan && !bookingUnavailable && (
+                <div
+                    className="dayuse-modal-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="dayuse-auth-title"
+                    onClick={() => setSelectedPlan(null)}
+                >
+                    <div
+                        className="dayuse-modal"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            className="dayuse-modal-close"
+                            aria-label="閉じる"
+                            onClick={() => setSelectedPlan(null)}
+                        >
+                            ×
+                        </button>
+                        <h2 id="dayuse-auth-title">会員登録 / ログイン</h2>
+                        <div className="dayuse-selected-plan">
+                            <strong>選択中のプラン</strong>
+                            <span>
+                                {selectedPlan.name}（{selectedPlan.time}）
+                            </span>
+                            <small>
+                                初回無料 ／ 2回目以降は回数券{" "}
+                                {selectedPlan.tickets}
+                                枚（現地回収箱へ）
+                            </small>
+                        </div>
+                        <div className="dayuse-tabs">
+                            <button
+                                type="button"
+                                className={
+                                    authMode === "register" ? "is-active" : ""
+                                }
+                                onClick={() => setAuthMode("register")}
+                            >
+                                新規会員登録
+                            </button>
+                            <button
+                                type="button"
+                                className={
+                                    authMode === "login" ? "is-active" : ""
+                                }
+                                onClick={() => setAuthMode("login")}
+                            >
+                                ログイン
+                            </button>
+                        </div>
+                        <div className="dayuse-modal-notice">
+                            最初にメールアドレスをご入力ください。宿泊サイトに登録済みの場合は、同じ会員情報でログインできます。
+                        </div>
+                        <Link
+                            to={
+                                authMode === "register"
+                                    ? "/register?redirect=/dayuse"
+                                    : "/login?redirect=/dayuse"
+                            }
+                            className="dayuse-button dayuse-button-primary"
+                        >
+                            {authMode === "register"
+                                ? "会員登録へ進む"
+                                : "ログインへ進む"}
+                        </Link>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function TicketExample() {
+    return (
+        <div className="dayuse-ticket-example">
+            <span>▼ 回数券のご記入例</span>
+            <svg
+                viewBox="0 0 340 130"
+                role="img"
+                aria-label="回数券にフルネームと利用日付を記入する例"
+            >
+                <rect
+                    x="4"
+                    y="4"
+                    width="332"
+                    height="122"
+                    rx="10"
+                    fill="#fff"
+                    stroke="#C88A55"
+                    strokeWidth="1.5"
+                />
+                <rect
+                    x="4"
+                    y="4"
+                    width="76"
+                    height="122"
+                    rx="10"
+                    fill="#4A6B53"
+                />
+                <rect x="70" y="4" width="10" height="122" fill="#4A6B53" />
+                <text x="42" y="55" fill="#fff" fontSize="11" fontWeight="bold" textAnchor="middle">
+                    El Bosque
+                </text>
+                <text x="42" y="73" fill="#e8f0ea" fontSize="9.5" textAnchor="middle">
+                    時間貸し回数券
+                </text>
+                <text x="42" y="92" fill="#faf6f0" fontSize="10.5" fontWeight="bold" textAnchor="middle">
+                    1回分
+                </text>
+                <text x="96" y="25" fill="#66554b" fontSize="10" fontWeight="bold">
+                    ※ご記入の上、回収箱へお入れください
+                </text>
+                <text x="96" y="52" fill="#3e2f28" fontSize="11" fontWeight="bold">
+                    お名前：
+                </text>
+                <rect
+                    x="142"
+                    y="36"
+                    width="176"
+                    height="24"
+                    rx="4"
+                    fill="#faf6f0"
+                    stroke="#c0564b"
+                    strokeWidth="1.2"
+                    strokeDasharray="3 2"
+                />
+                <text x="152" y="52" fill="#c0564b" fontSize="12.5" fontWeight="bold">
+                    新野 花子
+                </text>
+                <text x="96" y="88" fill="#3e2f28" fontSize="11" fontWeight="bold">
+                    利用日：
+                </text>
+                <rect
+                    x="142"
+                    y="72"
+                    width="176"
+                    height="24"
+                    rx="4"
+                    fill="#faf6f0"
+                    stroke="#c0564b"
+                    strokeWidth="1.2"
+                    strokeDasharray="3 2"
+                />
+                <text x="152" y="88" fill="#c0564b" fontSize="12.5" fontWeight="bold">
+                    2026年 5月 15日
+                </text>
+                <text x="96" y="114" fill="#66554b" fontSize="9">
+                    有効期限なし ／ 1日プランは2枚利用
+                </text>
+            </svg>
+        </div>
+    );
+}
+
+function Feature({
+    icon,
+    title,
+    text,
+}: {
+    icon: string;
+    title: string;
+    text: string;
+}) {
+    return (
+        <article className="dayuse-feature">
+            <span>{icon}</span>
+            <h3>{title}</h3>
+            <p>{text}</p>
+        </article>
+    );
+}

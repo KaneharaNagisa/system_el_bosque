@@ -21,6 +21,10 @@ Reactは「Inertia.js」を利用してLaravelとつなげてください。
 
 01_project_spec/admin/project_spec_common_enduser
 
+### エンドユーザー画面 時間貸し：要件
+
+01_project_spec/dayuse/project_spec_common_dayuse
+
 ### 管理画面：要件
 
 01_project_spec/admin/project_spec_common_admin
@@ -36,9 +40,8 @@ Reactは「Inertia.js」を利用してLaravelとつなげてください。
 #### figmaでエンドユーザー側画面のデザイン更新の場合
 
 - figmaでエンドユーザー側画面のデザイン更新の場合はsystem_el_bosque\figma_temp\src内のReactソース（色味、フォント、文字色、レイアウト）をプロジェクト名\src内に反映してください。エンドユーザー側のレスポンシブ対応（ブレイクポイント）も反映してください。
--  figmaでエンドユーザー側画面のデザイン更新の場合は現状のDBからデータ取得している箇所はコンテンツ内容を変更しないでください。
--  figmaでエンドユーザー側画面のデザイン更新の場合は理画面側のソースは変更しないでください。
-
+- figmaでエンドユーザー側画面のデザイン更新の場合は現状のDBからデータ取得している箇所はコンテンツ内容を変更しないでください。
+- figmaでエンドユーザー側画面のデザイン更新の場合は理画面側のソースは変更しないでください。
 
 ### 管理画面
 

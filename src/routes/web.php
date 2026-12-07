@@ -59,6 +59,7 @@ Route::post('/register/email', [MemberAuthController::class, 'sendRegistrationEm
 Route::get('/register/verify/{pendingRegistration}/{token}', [MemberAuthController::class, 'verifyRegistrationEmail'])->name('register.verify');
 Route::post('/register', [MemberAuthController::class, 'register'])->name('register.store');
 Route::get('/contact', fn() => app(PublicSiteController::class)->show('contact'));
+Route::get('/dayuse', fn() => app(PublicSiteController::class)->show('dayuse'));
 Route::post('/contact', [PublicSiteController::class, 'contact'])->name('contact.store');
 Route::get('/password-reset', fn() => app(PublicSiteController::class)->show('password-reset'));
 

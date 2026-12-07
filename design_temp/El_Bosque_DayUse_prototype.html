@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>El Bosque Day Use | 森のログハウス時間貸し</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #FAF6F0;
+      --bg-sand: #F2EBE1;
+      --bg-white: #FFFFFF;
+      --text-espresso: #3E2F28;
+      --text-mocha: #66554B;
+      --brand-forest: #4A6B53;
+      --brand-forest-hover: #3B5742;
+      --brand-caramel: #C88A55;
+      --brand-roast: #6B4423;
+      --line-green: #06C755;
+      --line-green-hover: #05B34C;
+      --status-alert: #C0564B;
+      --border-soft: #E5DDD3;
+      --radius-sm: 8px;
+      --radius-md: 16px;
+      --shadow-soft: 0 4px 20px rgba(62, 47, 40, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--text-espresso);
+      font-size: 16px;
+      line-height: 1.8;
+      padding-bottom: 84px;
+    }
+
+    h1, h2, h3, .serif {
+      font-family: 'Noto Serif JP', serif;
+    }
+
+    /* Demo Switcher */
+    .demo-bar {
+      background-color: #3E2F28;
+      color: #FAF6F0;
+      font-size: 12px;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .demo-btn {
+      background-color: var(--brand-caramel);
+      color: #FFFFFF;
+      border: none;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background-color: rgba(250, 246, 240, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--brand-forest);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo-sub {
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: 12px;
+      background-color: var(--bg-sand);
+      color: var(--brand-roast);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .header-btn {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-espresso);
+      background: transparent;
+      border: 1.5px solid var(--border-soft);
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .header-btn.is-logged-in {
+      background-color: #E8F0EA;
+      border-color: var(--brand-forest);
+      color: var(--brand-forest);
+    }
+
+    /* Hero Section */
+    .hero {
+      position: relative;
+      background: linear-gradient(rgba(62, 47, 40, 0.48), rgba(62, 47, 40, 0.68)),
+                  url('https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=1000&q=80') center/cover no-repeat;
+      color: #FFFFFF;
+      padding: 68px 20px 60px;
+      text-align: center;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background-color: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 16px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      font-size: 28px;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+
+    .hero p {
+      font-size: 16px;
+      opacity: 0.95;
+      max-width: 500px;
+      margin: 0 auto 30px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px 28px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background-color: var(--brand-forest);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(74, 107, 83, 0.3);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--brand-forest-hover);
+    }
+
+    .btn-outline {
+      background-color: transparent;
+      color: var(--text-mocha);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .btn-caramel {
+      background-color: var(--brand-caramel);
+      color: #FFFFFF;
+    }
+
+    .btn-line {
+      background-color: var(--line-green);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(6, 199, 85, 0.25);
+    }
+
+    .btn-line:hover {
+      background-color: var(--line-green-hover);
+    }
+
+    /* Container */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    .section-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .section-en {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--brand-caramel);
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .section-title {
+      font-size: 24px;
+      color: var(--text-espresso);
+    }
+
+    /* News Section */
+    .news-box {
+      background-color: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .news-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--brand-forest);
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .news-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .news-item {
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+
+    .news-date {
+      font-size: 12.5px;
+      color: var(--text-mocha);
+      font-weight: 700;
+      display: inline-block;
+      margin-right: 8px;
+    }
+
+    .news-tag {
+      font-size: 11px;
+      background-color: var(--bg-sand);
+      color: var(--brand-roast);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+
+    /* Winter Closed Box */
+    .winter-closed-card {
+      background-color: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 36px 24px;
+      text-align: center;
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 24px;
+    }
+
+    .winter-badge {
+      display: inline-block;
+      background-color: #EBF1F5;
+      color: #4A6572;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 5px 16px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    /* Today Status Banner */
+    .today-banner {
+      background-color: var(--bg-white);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .today-date {
+      font-weight: 700;
+      font-size: 17px;
+    }
+
+    .status-pill {
+      background-color: #E8F0EA;
+      color: var(--brand-forest);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    .payment-notice-banner {
+      background-color: #F4EFE6;
+      border: 1px solid #E5D7C3;
+      border-radius: var(--radius-sm);
+      padding: 18px;
+      font-size: 14.5px;
+      color: var(--brand-roast);
+      margin-bottom: 26px;
+      line-height: 1.75;
+    }
+
+    .ticket-info-box {
+      background-color: var(--bg-white);
+      border: 1px dashed var(--brand-caramel);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--text-espresso);
+    }
+
+    .ticket-illustration-wrap {
+      margin-top: 16px;
+      text-align: center;
+    }
+
+    .ticket-illustration-caption {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-mocha);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    /* Slot Cards */
+    .slot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .slot-card {
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .slot-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .slot-name {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .slot-time {
+      font-size: 15px;
+      color: var(--text-mocha);
+    }
+
+    .slot-price {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--brand-roast);
+      text-align: right;
+    }
+
+    .slot-price span {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-mocha);
+      display: block;
+    }
+
+    .free-badge {
+      display: inline-block;
+      background-color: #E8F0EA;
+      color: var(--brand-forest);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-top: 6px;
+    }
+
+    /* Cafe Features */
+    .bg-sand-section {
+      background-color: var(--bg-sand);
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .feature-item {
+      background: var(--bg-white);
+      padding: 20px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+    }
+
+    .feature-icon {
+      font-size: 26px;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .feature-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .feature-desc {
+      font-size: 14px;
+      color: var(--text-mocha);
+      line-height: 1.65;
+    }
+
+    /* Contact Section */
+    .contact-card {
+      background-color: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 30px 24px;
+      text-align: center;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .contact-examples {
+      background-color: var(--bg-cream);
+      border-radius: var(--radius-sm);
+      padding: 16px 18px;
+      margin: 20px 0 24px;
+      text-align: left;
+      font-size: 14.5px;
+      color: var(--text-mocha);
+    }
+
+    .contact-examples ul {
+      padding-left: 20px;
+      margin-top: 8px;
+    }
+
+    .contact-examples li {
+      margin-bottom: 6px;
+    }
+
+    /* Bottom Fixed Nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background-color: var(--bg-white);
+      border-top: 1px solid var(--border-soft);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 100;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.04);
+    }
+
+    .nav-item {
+      padding: 12px 0;
+      text-align: center;
+      text-decoration: none;
+      color: var(--text-mocha);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .nav-item.active {
+      color: var(--brand-forest);
+    }
+
+    /* Modal (Auth & MyPage) */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(62, 47, 40, 0.6);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.is-open {
+      display: flex;
+    }
+
+    .modal-content {
+      background-color: var(--bg-white);
+      border-radius: var(--radius-md);
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 30px 24px;
+      position: relative;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.2);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: var(--bg-sand);
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 20px;
+      color: var(--text-espresso);
+      cursor: pointer;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background-color: var(--bg-sand);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 22px;
+    }
+
+    .tab-btn {
+      padding: 12px;
+      border: none;
+      background: transparent;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-mocha);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background-color: var(--bg-white);
+      color: var(--text-espresso);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    .notice-box {
+      background-color: #F4EFE6;
+      border-left: 4px solid var(--brand-caramel);
+      padding: 14px 16px;
+      border-radius: 4px;
+      font-size: 14px;
+      color: var(--text-mocha);
+      margin-bottom: 20px;
+      line-height: 1.65;
+    }
+
+    .alert-existing {
+      background-color: #E8F0EA;
+      border-left: 4px solid var(--brand-forest);
+      padding: 14px 16px;
+      border-radius: 4px;
+      font-size: 14px;
+      color: var(--brand-forest);
+      margin-bottom: 18px;
+      font-weight: 500;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 16px;
+      background-color: var(--bg-cream);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      color: var(--text-espresso);
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--brand-forest);
+      background-color: var(--bg-white);
+    }
+
+    .selected-plan-summary {
+      background-color: var(--bg-cream);
+      border: 1px solid var(--border-soft);
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 22px;
+      font-size: 15px;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background-color: var(--bg-cream);
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 20px;
+      font-size: 14px;
+      color: var(--text-espresso);
+      cursor: pointer;
+      line-height: 1.6;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      margin-top: 4px;
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      accent-color: var(--brand-forest);
+    }
+
+    /* History Card in MyPage */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .history-card {
+      background-color: var(--bg-cream);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+    }
+
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .history-date {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .history-status {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background-color: #E8F0EA;
+      color: var(--brand-forest);
+    }
+
+    .history-status.done {
+      background-color: var(--bg-sand);
+      color: var(--text-mocha);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Demo Mode Switcher -->
+  <div class="demo-bar">
+    <span>表示確認用：</span>
+    <button class="demo-btn" onclick="toggleSeason('winter')">冬季休業中（12月〜2月）</button>
+    <button class="demo-btn" onclick="toggleSeason('open')" style="background-color: var(--brand-forest);">通常営業（3月〜11月）</button>
+    <button class="demo-btn" onclick="simulateLogin()" style="background-color: #555;">ログイン状態にする</button>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <a href="#" class="logo">
+      El Bosque <span class="logo-sub">時間貸しカフェ</span>
+    </a>
+    <button class="header-btn" id="header-auth-btn" onclick="handleMemberButtonClick()">ログイン / 登録</button>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <span class="hero-badge">営業期間：3月〜11月（当日限定・一棟貸切）</span>
+    <h1>森のログハウスで、<br>のんびりお茶の時間を。</h1>
+    <p>長野県阿南町新野・巣山湖畔。宿泊予約のない日だけ、あなただけのプライベートカフェとしてご利用いただけます。</p>
+    <a href="#booking" class="btn btn-caramel">本日の空き枠を見る</a>
+  </section>
+
+  <!-- Booking Section -->
+  <section id="booking" class="container">
+    <div class="section-header">
+      <span class="section-en">TODAY'S RESERVATION</span>
+      <h2 class="section-title">本日の時間貸し予約</h2>
+    </div>
+
+    <!-- Winter Closed View (12月〜2月) -->
+    <div id="view-winter" class="winter-closed-card">
+      <span class="winter-badge">❄️ 冬季休業期間（12月〜2月）</span>
+      <h3 class="serif" style="font-size: 21px; margin-bottom: 12px;">現在、冬季休業中です</h3>
+      <p style="font-size: 15.5px; color: var(--text-mocha); margin-bottom: 16px;">
+        12月〜2月は積雪や路面凍結によりログハウスまでの道中が大変危険なため、時間貸しの営業をお休みさせていただいております。
+      </p>
+      <p style="font-size: 15px; font-weight: 700; color: var(--brand-forest);">
+        3月より営業を再開いたします。春にお会いできるのを楽しみにしております。
+      </p>
+    </div>
+
+    <!-- Normal Open View (3月〜11月) -->
+    <div id="view-open" style="display: none;">
+      <div class="today-banner">
+        <div>
+          <div style="font-size: 13px; color: var(--text-mocha);">ご利用可能日（当日のみ）</div>
+          <div class="today-date" id="display-today">2026年5月15日（金）</div>
+        </div>
+        <span class="status-pill">● 本日予約受付中</span>
+      </div>
+
+      <div class="payment-notice-banner">
+        <strong>🎫 ご利用料金・回数券について</strong><br>
+        ・<strong>初回のみ無料</strong>でお試しいただけます。<br>
+        ・2回目以降は、回数券に<strong>「フルネーム」と「利用日付」をご記入</strong>の上、現地の回収箱へお入れください。<br>
+        <span style="font-size: 13.5px; color: var(--text-mocha);">※回数券をお忘れの場合は、後日お持ちいただく形（後払い）で大丈夫です。</span>
+        
+        <div class="ticket-info-box">
+          <strong>回数券（6枚綴り）：¥30,000（税込）</strong><br>
+          <span style="font-size: 13px; color: var(--text-mocha);">※1枚あたり¥5,000 ／ 有効期限なし</span>
+        </div>
+
+        <!-- 回数券 記入例イラスト (SVG) -->
+        <div class="ticket-illustration-wrap">
+          <span class="ticket-illustration-caption">▼ 回数券のご記入例</span>
+          <svg viewBox="0 0 340 130" width="100%" style="max-width: 360px; height: auto; filter: drop-shadow(0 2px 6px rgba(62,47,40,0.08));" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="332" height="122" rx="10" fill="#FFFFFF" stroke="#C88A55" stroke-width="1.5"/>
+            <rect x="4" y="4" width="76" height="122" rx="10" fill="#4A6B53"/>
+            <rect x="70" y="4" width="10" height="122" fill="#4A6B53"/>
+            <line x1="80" y1="8" x2="80" y2="122" stroke="#FAF6F0" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <text x="42" y="55" fill="#FFFFFF" font-size="11" font-weight="bold" text-anchor="middle" font-family="serif">El Bosque</text>
+            <text x="42" y="73" fill="#E8F0EA" font-size="9.5" text-anchor="middle">時間貸し回数券</text>
+            <text x="42" y="92" fill="#FAF6F0" font-size="10.5" font-weight="bold" text-anchor="middle">1回分</text>
+            <text x="96" y="25" fill="#66554B" font-size="10" font-weight="bold">※ご記入の上、回収箱へお入れください</text>
+            <text x="96" y="52" fill="#3E2F28" font-size="11" font-weight="bold">お名前：</text>
+            <rect x="142" y="36" width="176" height="24" rx="4" fill="#FAF6F0" stroke="#C0564B" stroke-width="1.2" stroke-dasharray="3 2"/>
+            <text x="152" y="52" fill="#C0564B" font-size="12.5" font-weight="bold">新野 花子</text>
+            <text x="270" y="51" fill="#C0564B" font-size="9" font-weight="bold">←フルネーム</text>
+            <text x="96" y="88" fill="#3E2F28" font-size="11" font-weight="bold">利用日：</text>
+            <rect x="142" y="72" width="176" height="24" rx="4" fill="#FAF6F0" stroke="#C0564B" stroke-width="1.2" stroke-dasharray="3 2"/>
+            <text x="152" y="88" fill="#C0564B" font-size="12.5" font-weight="bold">2026年 5月 15日</text>
+            <text x="96" y="114" fill="#66554B" font-size="9">有効期限なし ／ 1日プランは2枚ご利用ください</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="slot-list">
+        <!-- 午前 -->
+        <div class="slot-card">
+          <div class="slot-top">
+            <div>
+              <div class="slot-name">午前プラン</div>
+              <div class="slot-time">9:00 〜 12:00（3時間）</div>
+              <span class="free-badge">初回無料</span>
+            </div>
+            <div class="slot-price">回数券 1枚<span>（¥5,000相当）</span></div>
+          </div>
+          <button class="btn btn-primary" style="width: 100%;" onclick="openAuthModal('午前プラン（9:00〜12:00）｜初回無料 / 2回目以降：回数券1枚')">この時間で予約する</button>
+        </div>
+
+        <!-- 午後 -->
+        <div class="slot-card">
+          <div class="slot-top">
+            <div>
+              <div class="slot-name">午後プラン</div>
+              <div class="slot-time">13:00 〜 16:00（3時間）</div>
+              <span class="free-badge">初回無料</span>
+            </div>
+            <div class="slot-price">回数券 1枚<span>（¥5,000相当）</span></div>
+          </div>
+          <button class="btn btn-primary" style="width: 100%;" onclick="openAuthModal('午後プラン（13:00〜16:00）｜初回無料 / 2回目以降：回数券1枚')">この時間で予約する</button>
+        </div>
+
+        <!-- 1日 -->
+        <div class="slot-card">
+          <div class="slot-top">
+            <div>
+              <div class="slot-name">1日ゆったりプラン</div>
+              <div class="slot-time">9:00 〜 16:00（7時間）</div>
+              <span class="free-badge">初回無料</span>
+            </div>
+            <div class="slot-price">回数券 2枚<span>（¥10,000相当）</span></div>
+          </div>
+          <button class="btn btn-primary" style="width: 100%;" onclick="openAuthModal('1日ゆったりプラン（9:00〜16:00）｜初回無料 / 2回目以降：回数券2枚')">この時間で予約する</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- News Section (時間貸し専用のお知らせ：予約ブロックの下に配置) -->
+  <section class="container" style="padding-top: 0;">
+    <div class="news-box">
+      <div class="news-header">
+        <span>📢</span>
+        <span>時間貸しカフェからのお知らせ</span>
+      </div>
+      <ul class="news-list">
+        <li class="news-item">
+          <span class="news-date">2026.12.01</span>
+          <span class="news-tag">重要</span>
+          12月〜2月は積雪・寒冷のため冬季休業とさせていただきます。3月より再開予定です。
+        </li>
+        <li class="news-item">
+          <span class="news-date">2026.11.15</span>
+          <span class="news-tag">設備</span>
+          短時間でもすぐ暖まる「石油ストーブ」と「エアコン」をご用意いたしました。
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Cafe Features Section -->
+  <section id="features" class="bg-sand-section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-en">CAFE & RELAX</span>
+        <h2 class="section-title">森のカフェの楽しみ方</h2>
+      </div>
+
+      <div class="feature-grid">
+        <div class="feature-item">
+          <span class="feature-icon">☕</span>
+          <div class="feature-title">お好きな飲み物で</div>
+          <div class="feature-desc">キッチン・ケトル完備。お気に入りの珈琲や紅茶を持ち込んで、湖を眺めながら一息。</div>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">🌡️</span>
+          <div class="feature-title">石油ストーブ＆エアコン</div>
+          <div class="feature-desc">短時間でもすぐにお部屋が暖まる石油ストーブとエアコンを完備。肌寒い日も快適です。</div>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">💻</span>
+          <div class="feature-title">Wi-Fi完備で仕事も</div>
+          <div class="feature-desc">静かな森の中でのテレワークや、少人数の打ち合わせにも最適です。</div>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">🐾</span>
+          <div class="feature-title">ペット同伴OK</div>
+          <div class="feature-desc">大切な愛犬と一緒に、気兼ねなくのんびりとした時間をお過ごしいただけます。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact Section -->
+  <section id="contact" class="container">
+    <div class="section-header">
+      <span class="section-en">CONTACT</span>
+      <h2 class="section-title">お問合せ</h2>
+    </div>
+
+    <div class="contact-card">
+      <h3 class="serif" style="font-size: 20px; margin-bottom: 10px;">お困りの際はLINE公式へ</h3>
+      <p style="font-size: 15px; color: var(--text-mocha);">
+        ご利用中のトラブルやご不明な点がございましたら、<br>El Bosque 公式LINEよりお気軽にご連絡ください。
+      </p>
+
+      <div class="contact-examples">
+        <strong>💬 このような時にご連絡ください</strong>
+        <ul>
+          <li>当日の鍵の開け方や入室方法が分からない</li>
+          <li>エアコンや石油ストーブなどの設備の不具合</li>
+          <li>回数券を忘れた場合の後日持参のご相談</li>
+          <li>その他、急なキャンセルや時間変更について</li>
+        </ul>
+      </div>
+
+      <a href="https://line.me/R/ti/p/@your-line-id" target="_blank" rel="noopener noreferrer" class="btn btn-line" style="width: 100%;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+          <path d="M24 10.304c0-5.369-5.383-9.738-12-9.738-6.616 0-12 4.369-12 9.738 0 4.814 4.269 8.846 10.036 9.608.391.084.922.258 1.057.592.121.303.079.778.039 1.085l-.171 1.027c-.053.303-.242 1.186 1.039.647 1.281-.54 6.911-4.069 9.428-6.967 1.739-1.907 2.572-3.843 2.572-5.992z"/>
+        </svg>
+        LINE公式アカウントで問い合わせる
+      </a>
+    </div>
+  </section>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <a href="#booking" class="nav-item active">
+      <span style="font-size: 16px;">📅</span>
+      <span>当日予約</span>
+    </a>
+    <a href="#features" class="nav-item">
+      <span style="font-size: 16px;">☕</span>
+      <span>楽しみ方</span>
+    </a>
+    <a href="#contact" class="nav-item">
+      <span style="font-size: 16px;">💬</span>
+      <span>お問合せ</span>
+    </a>
+    <button class="nav-item" onclick="handleMemberButtonClick()">
+      <span style="font-size: 16px;">👤</span>
+      <span id="nav-member-label">会員</span>
+    </button>
+  </nav>
+
+  <!-- Auth & Booking Modal -->
+  <div id="authModal" class="modal-overlay">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal()">×</button>
+
+      <div id="step-auth">
+        <h3 class="serif" style="font-size: 20px; margin-bottom: 16px; text-align: center;">会員登録 / ログイン</h3>
+        
+        <div id="plan-summary-box" class="selected-plan-summary" style="display: none;">
+          <div style="margin-bottom: 8px;">
+            <strong>選択中のプラン：</strong><br>
+            <span id="selected-plan-text" style="color: var(--brand-forest); font-weight: 700;"></span>
+          </div>
+          <div style="font-size: 13.5px; color: var(--brand-roast); border-top: 1px dashed var(--border-soft); padding-top: 8px;">
+            <strong>お支払い：</strong>初回無料 ／ 2回目以降は回数券（現地回収箱へ）
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-register" onclick="switchTab('register')">新規会員登録</button>
+          <button class="tab-btn" id="tab-login" onclick="switchTab('login')">ログイン</button>
+        </div>
+
+        <!-- Register Form (2-Step Email Check) -->
+        <form id="form-register" onsubmit="completeBooking(event)">
+          <div id="reg-step-1">
+            <div class="notice-box">
+              まずはメールアドレスをご入力ください。宿泊サイト（el-bosque.jp）にご登録済みの場合は、ログイン画面へご案内いたします。<br>
+              <span style="font-size: 12.5px; color: var(--brand-roast);">※テスト用：<code>member@el-bosque.jp</code> で既存会員判定を確認できます。</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">メールアドレス</label>
+              <input type="email" id="reg-email-input" class="form-input" placeholder="example@el-bosque.jp" required>
+            </div>
+            <button type="button" class="btn btn-primary" style="width: 100%;" onclick="checkEmail()">次へ進む</button>
+          </div>
+
+          <div id="reg-step-2" style="display: none;">
+            <div class="form-group">
+              <label class="form-label">メールアドレス</label>
+              <input type="email" id="reg-email-confirmed" class="form-input" readonly style="background-color: var(--bg-sand); color: var(--text-mocha);">
+            </div>
+            <div class="form-group">
+              <label class="form-label">お名前（フルネーム）</label>
+              <input type="text" class="form-input" placeholder="例：新野 花子" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">電話番号（当日連絡用）</label>
+              <input type="tel" class="form-input" placeholder="090-0000-0000" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">パスワード</label>
+              <input type="password" class="form-input" placeholder="8文字以上の半角英数字" required>
+            </div>
+            <label class="checkbox-group">
+              <input type="checkbox" required>
+              <span>初回は無料、2回目以降は<strong>フルネームと利用日付を記入した回数券</strong>を回収箱へ入れることを確認しました。（忘れた場合は後日お持ちください）</span>
+            </label>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">登録して予約を確定する</button>
+          </div>
+        </form>
+
+        <!-- Login Form -->
+        <form id="form-login" style="display: none;" onsubmit="completeBooking(event)">
+          <div id="existing-member-alert" class="alert-existing" style="display: none;">
+            宿泊サイトにご登録済みのメールアドレスが見つかりました。パスワードを入力してログインしてください。
+          </div>
+          <div class="form-group">
+            <label class="form-label">メールアドレス</label>
+            <input type="email" id="login-email-input" class="form-input" placeholder="example@el-bosque.jp" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">パスワード</label>
+            <input type="password" class="form-input" placeholder="パスワードを入力" required>
+          </div>
+          <label class="checkbox-group">
+            <input type="checkbox" required>
+            <span>初回は無料、2回目以降は<strong>フルネームと利用日付を記入した回数券</strong>を回収箱へ入れることを確認しました。（忘れた場合は後日お持ちください）</span>
+          </label>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">ログインして予約を確定する</button>
+        </form>
+      </div>
+
+      <!-- Step Complete -->
+      <div id="step-complete" style="display: none; text-align: center; padding: 16px 0;">
+        <div style="font-size: 44px; margin-bottom: 12px;">☕</div>
+        <h3 class="serif" style="font-size: 22px; color: var(--brand-forest); margin-bottom: 12px;">ご予約が完了しました</h3>
+        <div class="selected-plan-summary" style="text-align: left; margin-bottom: 18px;">
+          <div id="complete-plan-text" style="font-weight: 700; color: var(--brand-forest); margin-bottom: 8px;"></div>
+          <div style="font-size: 13.5px; color: var(--brand-roast); line-height: 1.6;">
+            ※2回目以降のご利用の方は、回数券に<strong>「フルネーム」と「利用日付」</strong>をご記入の上、現地の回収箱へお入れください。（お忘れの場合は後日お持ちください）
+          </div>
+        </div>
+        <p style="font-size: 15px; color: var(--text-mocha); margin-bottom: 22px;">
+          ご登録のメールアドレスへ、入室方法のご案内をお送りいたしました。<br>
+          巣山湖畔のログハウスでお待ちしております。
+        </p>
+        <button class="btn btn-primary" style="width: 100%;" onclick="closeModal()">トップページへ戻る</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MyPage Modal (予約履歴・会員情報変更) -->
+  <div id="myPageModal" class="modal-overlay">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeMyPageModal()">×</button>
+      <h3 class="serif" style="font-size: 20px; margin-bottom: 6px; text-align: center;">マイページ</h3>
+      <p style="text-align: center; font-size: 14px; color: var(--text-mocha); margin-bottom: 18px;">新野 花子 様（会員）</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="mp-tab-history" onclick="switchMyPageTab('history')">予約履歴</button>
+        <button class="tab-btn" id="mp-tab-profile" onclick="switchMyPageTab('profile')">会員情報の変更</button>
+      </div>
+
+      <!-- 予約履歴 -->
+      <div id="mp-view-history">
+        <div class="history-list">
+          <div class="history-card">
+            <div class="history-top">
+              <span class="history-date">2026年5月15日（金）</span>
+              <span class="history-status">予約確定</span>
+            </div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--brand-forest);">午前プラン（9:00〜12:00）</div>
+            <div style="font-size: 13.5px; color: var(--text-mocha); margin-top: 4px;">お支払い：回数券 1枚（現地回収箱）</div>
+          </div>
+
+          <div class="history-card">
+            <div class="history-top">
+              <span class="history-date">2026年4月10日（金）</span>
+              <span class="history-status done">利用済み</span>
+            </div>
+            <div style="font-size: 15px; font-weight: 700;">1日ゆったりプラン（9:00〜16:00）</div>
+            <div style="font-size: 13.5px; color: var(--text-mocha); margin-top: 4px;">お支払い：初回無料</div>
+          </div>
+        </div>
+        <button class="btn btn-outline" style="width: 100%; margin-top: 22px;" onclick="logout()">ログアウト</button>
+      </div>
+
+      <!-- 会員情報の変更 -->
+      <form id="mp-view-profile" style="display: none;" onsubmit="saveProfile(event)">
+        <div class="form-group">
+          <label class="form-label">お名前（フルネーム）</label>
+          <input type="text" class="form-input" value="新野 花子" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">電話番号</label>
+          <input type="tel" class="form-input" value="090-1234-5678" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">メールアドレス</label>
+          <input type="email" class="form-input" value="member@el-bosque.jp" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">新しいパスワード（変更する場合のみ）</label>
+          <input type="password" class="form-input" placeholder="変更しない場合は空欄">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">変更を保存する</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentSelectedPlan = '';
+    let isLoggedIn = false;
+
+    function toggleSeason(mode) {
+      if (mode === 'winter') {
+        document.getElementById('view-winter').style.display = 'block';
+        document.getElementById('view-open').style.display = 'none';
+      } else {
+        document.getElementById('view-winter').style.display = 'none';
+        document.getElementById('view-open').style.display = 'block';
+      }
+    }
+
+    function updateLoginUI() {
+      const headerBtn = document.getElementById('header-auth-btn');
+      const navLabel = document.getElementById('nav-member-label');
+      if (isLoggedIn) {
+        headerBtn.textContent = 'マイページ';
+        headerBtn.classList.add('is-logged-in');
+        navLabel.textContent = 'マイページ';
+      } else {
+        headerBtn.textContent = 'ログイン / 登録';
+        headerBtn.classList.remove('is-logged-in');
+        navLabel.textContent = '会員';
+      }
+    }
+
+    function simulateLogin() {
+      isLoggedIn = true;
+      updateLoginUI();
+      openMyPageModal();
+    }
+
+    function logout() {
+      isLoggedIn = false;
+      updateLoginUI();
+      closeMyPageModal();
+      alert('ログアウトいたしました。');
+    }
+
+    function handleMemberButtonClick() {
+      if (isLoggedIn) {
+        openMyPageModal();
+      } else {
+        openAuthModal('');
+      }
+    }
+
+    function openAuthModal(planText) {
+      const modal = document.getElementById('authModal');
+      const summaryBox = document.getElementById('plan-summary-box');
+      const summaryText = document.getElementById('selected-plan-text');
+      
+      currentSelectedPlan = planText || 'プラン未選択';
+      document.getElementById('step-auth').style.display = 'block';
+      document.getElementById('step-complete').style.display = 'none';
+      
+      document.getElementById('reg-step-1').style.display = 'block';
+      document.getElementById('reg-step-2').style.display = 'none';
+      document.getElementById('existing-member-alert').style.display = 'none';
+      switchTab('register');
+
+      if (planText) {
+        summaryBox.style.display = 'block';
+        summaryText.textContent = planText;
+      } else {
+        summaryBox.style.display = 'none';
+      }
+      modal.classList.add('is-open');
+    }
+
+    function closeModal() {
+      document.getElementById('authModal').classList.remove('is-open');
+    }
+
+    function openMyPageModal() {
+      document.getElementById('myPageModal').classList.add('is-open');
+      switchMyPageTab('history');
+    }
+
+    function closeMyPageModal() {
+      document.getElementById('myPageModal').classList.remove('is-open');
+    }
+
+    function switchTab(tab) {
+      const regForm = document.getElementById('form-register');
+      const loginForm = document.getElementById('form-login');
+      const regTab = document.getElementById('tab-register');
+      const loginTab = document.getElementById('tab-login');
+
+      if (tab === 'register') {
+        regForm.style.display = 'block';
+        loginForm.style.display = 'none';
+        regTab.classList.add('active');
+        loginTab.classList.remove('active');
+      } else {
+        regForm.style.display = 'none';
+        loginForm.style.display = 'block';
+        regTab.classList.remove('active');
+        loginTab.classList.add('active');
+      }
+    }
+
+    function switchMyPageTab(tab) {
+      const historyView = document.getElementById('mp-view-history');
+      const profileView = document.getElementById('mp-view-profile');
+      const historyTab = document.getElementById('mp-tab-history');
+      const profileTab = document.getElementById('mp-tab-profile');
+
+      if (tab === 'history') {
+        historyView.style.display = 'block';
+        profileView.style.display = 'none';
+        historyTab.classList.add('active');
+        profileTab.classList.remove('active');
+      } else {
+        historyView.style.display = 'none';
+        profileView.style.display = 'block';
+        historyTab.classList.remove('active');
+        profileTab.classList.add('active');
+      }
+    }
+
+    function checkEmail() {
+      const emailInput = document.getElementById('reg-email-input');
+      const email = emailInput.value.trim();
+
+      if (!email || !email.includes('@')) {
+        alert('有効なメールアドレスをご入力ください。');
+        return;
+      }
+
+      if (email.toLowerCase() === 'member@el-bosque.jp') {
+        document.getElementById('login-email-input').value = email;
+        document.getElementById('existing-member-alert').style.display = 'block';
+        switchTab('login');
+      } else {
+        document.getElementById('reg-email-confirmed').value = email;
+        document.getElementById('reg-step-1').style.display = 'none';
+        document.getElementById('reg-step-2').style.display = 'block';
+      }
+    }
+
+    function completeBooking(e) {
+      e.preventDefault();
+      isLoggedIn = true;
+      updateLoginUI();
+      document.getElementById('complete-plan-text').textContent = currentSelectedPlan;
+      document.getElementById('step-auth').style.display = 'none';
+      document.getElementById('step-complete').style.display = 'block';
+    }
+
+    function saveProfile(e) {
+      e.preventDefault();
+      alert('会員情報を更新いたしました。');
+      closeMyPageModal();
+    }
+  </script>
+</body>
+</html>
