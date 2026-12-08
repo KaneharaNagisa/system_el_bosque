@@ -263,9 +263,9 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
                                         </>
                                     ) : (
                                         <p className="text-sm text-gray-900">
-                                            {data.startTime
+                                            {defaultData.startTime
                                                 ? new Date(
-                                                      data.startTime
+                                                      defaultData.startTime
                                                   ).toLocaleString("ja-JP")
                                                 : "-"}
                                         </p>
@@ -303,9 +303,9 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
                                         </>
                                     ) : (
                                         <p className="text-sm text-gray-900">
-                                            {data.endTime
+                                            {defaultData.endTime
                                                 ? new Date(
-                                                      data.endTime
+                                                      defaultData.endTime
                                                   ).toLocaleString("ja-JP")
                                                 : "-"}
                                         </p>
@@ -475,10 +475,10 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
                         </div>
 
                         {/* 更新情報 */}
-                        {!isEditing && data?.updatedAt && (
+                        {!isEditing && data?.id && (
                             <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
                                 <p className="text-xs text-gray-600">
-                                    最終更新: {data.updatedAt}
+                                    最終更新: {data?.updatedAt || '-'}
                                 </p>
                             </div>
                         )}

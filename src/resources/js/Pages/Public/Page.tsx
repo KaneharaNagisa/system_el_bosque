@@ -1,5 +1,6 @@
 import { Head, usePage } from "@inertiajs/react";
 import MaintenanceAlert from "../../Components/MaintenanceAlert";
+import MaintenancePage from "../../Components/MaintenancePage";
 import { Layout } from "../../Public/components/Layout";
 import { AuthProvider } from "../../Public/context/AuthContext";
 import { About } from "../../Public/pages/About";
@@ -105,6 +106,9 @@ export default function PublicPage({
     const maintenance = props.maintenance;
     const CurrentPage = pages[page] ?? Home;
 
+    // メンテナンス中の場合は、スコープに関係なくすべてのページでメンテナンスページを表示
+    const shouldShowMaintenancePage = maintenance?.isActive;
+
     return (
         <AuthProvider>
             <Head title={titles[page] ?? titles.home} />
@@ -116,7 +120,10 @@ export default function PublicPage({
                     />
                 </Head>
             )}
-            {page.startsWith("dayuse") ? (
+            {/* メンテナンス中の場合は、メンテナンスページのみ表示 */}
+            {shouldShowMaintenancePage ? (
+                <MaintenancePage {...maintenance} />
+            ) : page.startsWith("dayuse") ? (
                 <>
                     {maintenance && (
                         <div className="p-4 max-w-full">

@@ -316,22 +316,9 @@ class PublicSiteController extends Controller
 
     private function getMaintenance(string $page): ?array
     {
-        $isAccommodationPage = in_array($page, ['reservation', 'reservation-detail', 'reservation-confirm'], true);
-        $isDayUsePage = in_array($page, ['dayuse', 'dayuse-reservation'], true);
-
-        if (!$isAccommodationPage && !$isDayUsePage) {
-            return null;
-        }
-
         $maintenance = Maintenance::first();
 
         if (!$maintenance || !$maintenance->is_active || !$maintenance->isCurrentlyUnderMaintenance()) {
-            return null;
-        }
-
-        $userType = $isAccommodationPage ? 'accommodation' : 'dayuse';
-
-        if (!$maintenance->isInScope($userType)) {
             return null;
         }
 
