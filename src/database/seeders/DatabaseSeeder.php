@@ -231,7 +231,7 @@ MD,
             ],
         ];
         foreach ($pages as $p) {
-            \App\Models\Page::firstOrCreate(['slug' => $p['slug']], $p);
+            \App\Models\Page::updateOrCreate(['slug' => $p['slug']], $p);
         }
 
         // お知らせ
