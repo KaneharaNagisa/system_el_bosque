@@ -53,6 +53,7 @@ export default function DayUseReservations({
 }) {
     const [query, setQuery] = useState("");
     const [status, setStatus] = useState("all");
+    const [paymentStatus, setPaymentStatus] = useState("all");
     const [plan, setPlan] = useState("all");
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
@@ -78,12 +79,14 @@ export default function DayUseReservations({
                 return (
                     (!query || haystack.includes(query.toLowerCase())) &&
                     (status === "all" || item.status === status) &&
+                    (paymentStatus === "all" ||
+                        item.paymentStatus === paymentStatus) &&
                     (plan === "all" || item.plan === plan) &&
                     (!dateFrom || item.useDate >= dateFrom) &&
                     (!dateTo || item.useDate <= dateTo)
                 );
             }),
-        [reservations, query, status, plan, dateFrom, dateTo],
+        [reservations, query, status, paymentStatus, plan, dateFrom, dateTo],
     );
     const pagination = useAdminPagination(filtered);
 
@@ -187,55 +190,111 @@ export default function DayUseReservations({
                     </button>
                 </header>
 
-                <section className="grid gap-3 rounded-xl border border-gray-200 bg-white p-4 md:grid-cols-6">
-                    <label className="relative md:col-span-2">
-                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <section className="grid gap-3 rounded-xl border border-gray-200 bg-white p-4 md:grid-cols-7">
+                    <label className="block md:col-span-2">
+                        <span className="mb-1 block text-xs font-medium text-gray-600">
+                            予約番号・会員名・電話番号
+                        </span>
+                        <span className="relative block">
+                            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={(event) =>
+                                    setQuery(event.target.value)
+                                }
+                                placeholder="検索キーワードを入力"
+                                className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm"
+                            />
+                        </span>
+                    </label>
+                    <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-gray-600">
+                            利用日（開始）
+                        </span>
                         <input
-                            type="search"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder="予約番号・会員名・電話番号"
-                            className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm"
+                            type="date"
+                            value={dateFrom}
+                            onChange={(event) =>
+                                setDateFrom(event.target.value)
+                            }
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                         />
                     </label>
-                    <input
-                        type="date"
-                        value={dateFrom}
-                        onChange={(event) => setDateFrom(event.target.value)}
-                        aria-label="利用開始日"
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    />
-                    <select
-                        value={plan}
-                        onChange={(event) => setPlan(event.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    >
-                        <option value="all">全プラン</option>
-                        {Object.entries(planLabels).map(([value, label]) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                    <select
-                        value={status}
-                        onChange={(event) => setStatus(event.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    >
-                        <option value="all">全ステータス</option>
-                        {Object.entries(statusLabels).map(([value, label]) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                    <input
-                        type="date"
-                        value={dateTo}
-                        onChange={(event) => setDateTo(event.target.value)}
-                        aria-label="利用終了日"
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    />
+                    <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-gray-600">
+                            利用日（終了）
+                        </span>
+                        <input
+                            type="date"
+                            value={dateTo}
+                            onChange={(event) =>
+                                setDateTo(event.target.value)
+                            }
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-gray-600">
+                            プラン
+                        </span>
+                        <select
+                            value={plan}
+                            onChange={(event) => setPlan(event.target.value)}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        >
+                            <option value="all">すべて</option>
+                            {Object.entries(planLabels).map(
+                                ([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ),
+                            )}
+                        </select>
+                    </label>
+                    <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-gray-600">
+                            ステータス
+                        </span>
+                        <select
+                            value={status}
+                            onChange={(event) =>
+                                setStatus(event.target.value)
+                            }
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        >
+                            <option value="all">すべて</option>
+                            {Object.entries(statusLabels).map(
+                                ([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ),
+                            )}
+                        </select>
+                    </label>
+                    <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-gray-600">
+                            支払い状況
+                        </span>
+                        <select
+                            value={paymentStatus}
+                            onChange={(event) =>
+                                setPaymentStatus(event.target.value)
+                            }
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        >
+                            <option value="all">すべて</option>
+                            {Object.entries(paymentStatusLabels).map(
+                                ([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ),
+                            )}
+                        </select>
+                    </label>
                 </section>
 
                 <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
