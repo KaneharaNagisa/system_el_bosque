@@ -13,6 +13,7 @@ class MaintenanceController extends Controller
 {
     public function index(): Response
     {
+        $lineUrl = "https://lin.ee/TONhASj";
         $maintenance = Maintenance::first();
 
         if (!$maintenance) {
@@ -24,7 +25,7 @@ class MaintenanceController extends Controller
                 'reason' => '',
                 'message' => '',
                 'scope' => 'all',
-                'line_official_account' => '',
+                'line_official_account' => $lineUrl,
                 'alert_level' => 'info',
             ]);
         }
@@ -38,7 +39,6 @@ class MaintenanceController extends Controller
             'reason' => $maintenance->reason ?? '',
             'message' => $maintenance->message ?? '',
             'scope' => $maintenance->scope ?? 'all',
-            'lineOfficialAccount' => $maintenance->line_official_account ?? '',
             'alertLevel' => $maintenance->alert_level ?? 'info',
             'createdAt' => $maintenance->created_at?->format('Y-m-d H:i'),
             'updatedAt' => $maintenance->updated_at?->format('Y-m-d H:i'),
@@ -49,6 +49,8 @@ class MaintenanceController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        $lineUrl = "https://lin.ee/TONhASj";
+
         $request->validate([
             'is_active' => ['required', 'boolean'],
             'maintenance_type' => ['required', 'in:scheduled,ongoing'],
@@ -57,7 +59,6 @@ class MaintenanceController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:1000'],
             'scope' => ['required', 'in:all,accommodation,dayuse'],
-            'line_official_account' => ['nullable', 'url', 'max:255'],
             'alert_level' => ['required', 'in:info,warning,error'],
         ]);
 
@@ -71,7 +72,7 @@ class MaintenanceController extends Controller
             'reason' => $request->input('reason'),
             'message' => $request->input('message'),
             'scope' => $request->input('scope'),
-            'line_official_account' => $request->input('line_official_account'),
+            'line_official_account' => $lineUrl,
             'alert_level' => $request->input('alert_level'),
         ]);
 

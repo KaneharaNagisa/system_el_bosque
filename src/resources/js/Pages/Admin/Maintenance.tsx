@@ -19,7 +19,6 @@ interface MaintenanceData {
     reason: string;
     message: string;
     scope: string;
-    lineOfficialAccount: string;
     alertLevel: string;
     createdAt?: string;
     updatedAt?: string;
@@ -55,7 +54,6 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
         reason: data?.reason ?? '',
         message: data?.message ?? '',
         scope: data?.scope ?? 'all',
-        lineOfficialAccount: data?.lineOfficialAccount ?? '',
         alertLevel: data?.alertLevel ?? 'info',
     };
 
@@ -67,7 +65,6 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
         reason: defaultData.reason,
         message: defaultData.message,
         scope: defaultData.scope,
-        line_official_account: defaultData.lineOfficialAccount,
         alert_level: defaultData.alertLevel,
     });
 
@@ -474,50 +471,6 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
                                     {alertLevelLabels[defaultData.alertLevel] ||
                                         defaultData.alertLevel}
                                 </div>
-                            )}
-                        </div>
-
-                        {/* LINE公式アカウント */}
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-900 mb-2">
-                                LINE公式アカウント連絡先
-                            </label>
-                            {isEditing ? (
-                                <>
-                                    <input
-                                        type="url"
-                                        name="line_official_account"
-                                        value={formData.line_official_account}
-                                        onChange={handleChange}
-                                        placeholder="例: https://line.me/R/ti/p/..."
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                                    />
-                                    <p className="mt-1 text-xs text-gray-500">
-                                        メンテナンス画面にLINE公式アカウントへのリンクを表示します
-                                    </p>
-                                    {errors.line_official_account && (
-                                        <p className="mt-1 text-xs text-red-600">
-                                            {errors.line_official_account}
-                                        </p>
-                                    )}
-                                </>
-                            ) : (
-                                <>
-                                    {defaultData.lineOfficialAccount ? (
-                                        <a
-                                            href={defaultData.lineOfficialAccount}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="text-sm text-blue-600 hover:underline break-all"
-                                        >
-                                            {defaultData.lineOfficialAccount}
-                                        </a>
-                                    ) : (
-                                        <p className="text-sm text-gray-500">
-                                            -
-                                        </p>
-                                    )}
-                                </>
                             )}
                         </div>
 
