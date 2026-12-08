@@ -94,10 +94,11 @@ class DayUseReservationController extends Controller
         try {
             if ($reservation->status === 'cancelled') {
                 app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
-            } elseif ($previousEventId) {
-                app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
-                app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
-            } else {
+            } elseif ($reservation->status === 'confirmed') {
+                if ($previousEventId) {
+                    app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
+                }
+
                 app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
             }
         } catch (Throwable $exception) {
@@ -128,7 +129,7 @@ class DayUseReservationController extends Controller
         try {
             if ($validated['status'] === 'cancelled') {
                 app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
-            } else {
+            } elseif ($validated['status'] === 'confirmed') {
                 app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
             }
         } catch (Throwable $exception) {

@@ -136,21 +136,21 @@ class GoogleCalendarSyncService
 
     public function createDayUseReservationEvent(DayUseReservation $reservation): void
     {
-        if ($reservation->google_calendar_event_id || $reservation->status === 'cancelled') {
+        if ($reservation->google_calendar_event_id || $reservation->status !== 'confirmed') {
             return;
         }
 
         $reservation->loadMissing('user');
         $timezone = config('services.google_calendar.timezone') ?: 'Asia/Tokyo';
         $guestName = $reservation->user?->nickname ?: $reservation->guest_name;
-        $planLabel = match ($reservation->plan) {
-            'morning' => '午前 9:00〜12:00',
-            'afternoon' => '午後 13:00〜16:00',
-            'full_day' => '1日 9:00〜16:00',
-            default => $reservation->plan,
+        [$summary, $planLabel] = match ($reservation->plan) {
+            'morning' => ['エルボスケ 時間貸し 午前', '午前 9:00〜12:00'],
+            'afternoon' => ['エルボスケ 時間貸し 午後', '午後 13:00〜16:00'],
+            'full_day' => ['エルボスケ 時間貸し 1日', '1日 9:00〜16:00'],
+            default => ['エルボスケ 時間貸し', $reservation->plan],
         };
         $event = $this->calendarRequest()->post($this->eventsUrl(), [
-            'summary' => 'エルボスケ 時間貸し予約',
+            'summary' => $summary,
             'description' => "予約番号: {$reservation->reservation_code}\n利用者: {$guestName}\nプラン: {$planLabel}",
             'start' => [
                 'date' => $reservation->use_date->toDateString(),

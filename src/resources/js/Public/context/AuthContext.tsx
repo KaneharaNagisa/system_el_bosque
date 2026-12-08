@@ -33,6 +33,7 @@ interface AuthContextType {
         email: string,
         onSuccess: () => void,
         onError: (message: string) => void,
+        redirect?: string,
     ) => void;
     register: (
         profile: UserProfile,
@@ -100,10 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         onSuccess,
         onError,
+        redirect,
     ) => {
         router.post(
             isDayUse ? "/dayuse/register/email" : "/register/email",
-            { email },
+            { email, redirect },
             {
                 preserveScroll: true,
                 onSuccess,

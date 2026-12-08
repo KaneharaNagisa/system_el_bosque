@@ -16,6 +16,7 @@ use App\Services\GoogleCalendarSyncService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
@@ -574,6 +575,63 @@ class MemberPortalTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_dayuse_login_redirects_to_selected_reservation_plan(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'dayuse-redirect@example.com',
+            'password' => 'password123',
+            'status' => 'active',
+        ]);
+
+        $this->post('/dayuse/login', [
+            'email' => 'dayuse-redirect@example.com',
+            'password' => 'password123',
+            'redirect' => '/dayuse/reservation?plan=afternoon',
+        ])->assertRedirect('/dayuse/reservation?plan=afternoon');
+
+        $this->assertAuthenticatedAs($user, 'dayuse');
+    }
+
+    public function test_dayuse_registration_keeps_selected_reservation_plan(): void
+    {
+        Mail::fake();
+        $redirect = '/dayuse/reservation?plan=afternoon';
+        $registrationUrl = null;
+
+        $this->from('/dayuse/register')->post('/dayuse/register/email', [
+            'email' => 'dayuse-redirect-new@example.com',
+            'redirect' => $redirect,
+        ])->assertRedirect('/dayuse/register');
+
+        $pendingRegistration = PendingRegistration::where(
+            'email',
+            'dayuse-redirect-new@example.com',
+        )->firstOrFail();
+
+        Mail::assertSent(RegistrationConfirmationMail::class, function ($mail) use ($redirect, &$registrationUrl) {
+            $registrationUrl = $mail->registrationUrl;
+
+            return str_contains(
+                $mail->registrationUrl,
+                'redirect='.urlencode($redirect),
+            );
+        });
+
+        $this->get("/dayuse/register/verify/{$pendingRegistration->id}/invalid-token?redirect=".urlencode($redirect))
+            ->assertRedirect(route('dayuse.register', [
+                'expired' => 1,
+                'redirect' => $redirect,
+            ]));
+        $this->get($registrationUrl)
+            ->assertRedirect(route('dayuse.register', [
+                'redirect' => $redirect,
+            ]))
+            ->assertSessionHas(
+                'dayuse_pending_registration_id',
+                $pendingRegistration->id,
+            );
+    }
+
     public function test_dayuse_registration_authenticates_only_the_dayuse_guard(): void
     {
         $pendingRegistration = PendingRegistration::create([
@@ -597,6 +655,27 @@ class MemberPortalTest extends TestCase
 
         $this->assertAuthenticatedAs($user, 'dayuse');
         $this->assertGuest('web');
+    }
+
+    public function test_dayuse_registration_redirects_to_selected_reservation_plan(): void
+    {
+        $pendingRegistration = PendingRegistration::create([
+            'email' => 'dayuse-register-redirect@example.com',
+            'token' => Hash::make('test-token'),
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->withSession([
+            'dayuse_pending_registration_id' => $pendingRegistration->id,
+        ])->from('/dayuse/register')->post('/dayuse/register', [
+            'nickname' => '時間貸し遷移会員',
+            'password' => 'Abcdef1!',
+            'password_confirmation' => 'Abcdef1!',
+            'phone' => '090-1234-5678',
+            'hasPet' => 'none',
+            'redirect' => '/dayuse/reservation?plan=afternoon',
+        ])->assertRedirect('/dayuse/reservation?plan=afternoon')
+            ->assertSessionHasNoErrors();
     }
 
     public function test_dayuse_registration_validation_messages_are_japanese(): void
@@ -708,7 +787,7 @@ class MemberPortalTest extends TestCase
     public function test_dayuse_reservation_page_rejects_guests_and_unknown_plans(): void
     {
         $this->get('/dayuse/reservation?plan=morning')
-            ->assertRedirect('/dayuse/login');
+            ->assertRedirect('/dayuse/login?redirect=%2Fdayuse%2Freservation%3Fplan%3Dmorning');
 
         $user = User::factory()->create(['status' => 'active']);
         $this->actingAs($user, 'dayuse')
@@ -718,6 +797,19 @@ class MemberPortalTest extends TestCase
 
     public function test_dayuse_member_can_confirm_only_one_reservation_for_today(): void
     {
+        config()->set('services.google_calendar', [
+            'client_id' => 'client-id',
+            'client_secret' => 'client-secret',
+            'refresh_token' => 'refresh-token',
+            'calendar_id' => 'primary',
+            'timezone' => 'Asia/Tokyo',
+        ]);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/calendars/*/events' => Http::response([
+                'id' => 'day-use-member-event',
+            ]),
+        ]);
         DayUseSetting::current()->update([
             'winter_start_month' => 1,
             'winter_end_month' => 3,
@@ -738,7 +830,11 @@ class MemberPortalTest extends TestCase
             $reservation = DayUseReservation::where('user_id', $user->id)->firstOrFail();
             $this->assertSame('confirmed', $reservation->status);
             $this->assertSame(today()->toDateString(), $reservation->use_date->toDateString());
+            $this->assertSame('day-use-member-event', $reservation->google_calendar_event_id);
             $this->assertDatabaseCount('day_use_reservations', 1);
+            Http::assertSent(fn ($request) => $request->method() === 'POST'
+                && str_contains($request->url(), '/calendar/v3/calendars/')
+                && $request['summary'] === 'エルボスケ 時間貸し 午前');
         } finally {
             Carbon::setTestNow();
         }
@@ -821,6 +917,16 @@ class MemberPortalTest extends TestCase
 
     public function test_dayuse_member_can_cancel_within_two_hours(): void
     {
+        config()->set('services.google_calendar', [
+            'client_id' => 'client-id',
+            'client_secret' => 'client-secret',
+            'refresh_token' => 'refresh-token',
+            'calendar_id' => 'primary',
+        ]);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/calendars/*/events/*' => Http::response([], 204),
+        ]);
         DayUseSetting::current()->update([
             'winter_start_month' => 1,
             'winter_end_month' => 3,
@@ -833,6 +939,7 @@ class MemberPortalTest extends TestCase
             'use_date' => today(),
             'plan' => 'morning',
             'status' => 'confirmed',
+            'google_calendar_event_id' => 'day-use-member-event',
             'created_at' => now()->subMinutes(90),
             'updated_at' => now()->subMinutes(90),
         ]);
@@ -842,6 +949,9 @@ class MemberPortalTest extends TestCase
             ->assertRedirect('/dayuse/mypage');
 
         $this->assertSame('cancelled', $reservation->fresh()->status);
+        $this->assertNull($reservation->fresh()->google_calendar_event_id);
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && str_ends_with($request->url(), '/events/day-use-member-event'));
     }
 
     public function test_dayuse_member_cannot_cancel_after_two_hours(): void

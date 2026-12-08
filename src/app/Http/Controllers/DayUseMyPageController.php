@@ -38,8 +38,6 @@ class DayUseMyPageController extends Controller
                     ->setTimezone('Asia/Tokyo')
                     ->addHours(2)
                     ->format('Y-m-d H:i'),
-                'cancelFeeWarning' => $reservation->status === 'confirmed'
-                    && now()->gte($reservation->created_at->copy()->addHour()),
             ])
             ->values();
 

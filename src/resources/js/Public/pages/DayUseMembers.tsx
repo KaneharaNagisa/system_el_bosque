@@ -14,7 +14,7 @@ import {
     getApproximateAge,
 } from "../data/familyBirthYears";
 import { PREFECTURES, getCities } from "../data/japanLocations";
-import { Link } from "../router";
+import { Link, useSearchParams } from "../router";
 import "../../../css/dayuse.css";
 
 const dayUsePickerStyle: CSSProperties = {
@@ -60,6 +60,8 @@ function DayUseAccountShell({
 }
 
 export function DayUseLogin() {
+    const [searchParams] = useSearchParams();
+    const redirect = searchParams.get("redirect") || "/dayuse/mypage";
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
@@ -68,7 +70,7 @@ export function DayUseLogin() {
     const handleSubmit = (event: FormEvent) => {
         event.preventDefault();
         setError("");
-        login(email, password, "/dayuse/mypage", setError);
+        login(email, password, redirect, setError);
     };
 
     return (
@@ -113,7 +115,7 @@ export function DayUseLogin() {
                 <strong>初めてのご利用ですか？</strong>
                 <p>時間貸し専用の画面から会員登録を行えます。</p>
                 <Link
-                    to="/dayuse/register"
+                    to={`/dayuse/register?redirect=${encodeURIComponent(redirect)}`}
                     className="dayuse-button dayuse-button-caramel"
                 >
                     会員登録へ進む
@@ -183,11 +185,11 @@ export function DayUseReservation() {
             <div className="dayuse-cancel-notice">
                 <strong>キャンセル・料金について</strong>
                 <p>
-                    予約確定から2時間以内はキャンセルできます。
-                    <br />
-                    ただし、確定から1時間以上経過してキャンセルした場合は料金が発生します。
+                    予約確定から2時間以内であれば、時間貸しマイページからキャンセルできます。
                 </p>
-                <p>2時間を超えた場合はキャンセルできず、料金が発生します。</p>
+                <p>
+                    確定から2時間を超えた場合はキャンセルできず、料金が発生します。
+                </p>
             </div>
             {errors.plan && (
                 <p className="dayuse-account-error">{errors.plan}</p>
@@ -225,6 +227,8 @@ function DayUseRequired() {
 }
 
 export function DayUseRegister() {
+    const [searchParams] = useSearchParams();
+    const redirect = searchParams.get("redirect") || "/dayuse/mypage";
     const { registration, errors = {} } = usePage<RegistrationProps>().props;
     const verifiedEmail = registration?.email ?? "";
     const [email, setEmail] = useState(verifiedEmail);
@@ -278,6 +282,7 @@ export function DayUseRegister() {
             email,
             () => setEmailSent(true),
             (message) => setEmailError(message),
+            redirect,
         );
     };
 
@@ -324,7 +329,7 @@ export function DayUseRegister() {
 
         register(
             userProfile,
-            "/dayuse/mypage",
+            redirect,
             () => {},
             (message) => setRegisterError(message),
         );
@@ -354,7 +359,11 @@ export function DayUseRegister() {
                     {emailError && (
                         <div className="dayuse-account-error">
                             <p>{emailError}</p>
-                            <Link to="/dayuse/login">ログイン画面へ</Link>
+                            <Link
+                                to={`/dayuse/login?redirect=${encodeURIComponent(redirect)}`}
+                            >
+                                ログイン画面へ
+                            </Link>
                         </div>
                     )}
                     {errors.email && (
@@ -745,7 +754,6 @@ type DayUseReservation = {
     status: string;
     canCancel: boolean;
     cancelDeadline: string;
-    cancelFeeWarning: boolean;
 };
 
 export function DayUseMyPage() {
@@ -880,11 +888,6 @@ export function DayUseMyPage() {
                                 <small>予約番号：{reservation.id}</small>
                                 {reservation.canCancel && (
                                     <div className="dayuse-cancel-box">
-                                        {reservation.cancelFeeWarning && (
-                                            <p>
-                                                予約確定から1時間以上経過しています。キャンセルした場合は料金が発生します。
-                                            </p>
-                                        )}
                                         <small className="dayuse-cancel-deadline">
                                             キャンセル期限：
                                             {reservation.cancelDeadline}

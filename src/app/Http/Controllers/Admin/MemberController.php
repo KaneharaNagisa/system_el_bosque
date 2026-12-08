@@ -44,8 +44,12 @@ class MemberController extends Controller
                 'created_at',
                 'last_login_at',
                 'status',
-                'lodging_usage_count',
-                'day_use_usage_count',
+            ])
+            ->withCount([
+                'reservations as lodging_usage_count' => fn ($query) => $query
+                    ->where('status', 'confirmed'),
+                'dayUseReservations as day_use_usage_count' => fn ($query) => $query
+                    ->whereIn('status', ['confirmed', 'completed', 'noshow']),
             ])
             ->orderBy('created_at', 'desc')
             ->get()
@@ -70,8 +74,8 @@ class MemberController extends Controller
                 'registeredAt'  => $u->created_at->format('Y-m-d'),
                 'lastLoginAt'   => $u->last_login_at?->format('Y-m-d'),
                 'status'        => $u->status ?? 'active',
-                'lodgingUsageCount' => $u->lodging_usage_count,
-                'dayUseUsageCount' => $u->day_use_usage_count,
+                'lodgingUsageCount' => (int) $u->lodging_usage_count,
+                'dayUseUsageCount' => (int) $u->day_use_usage_count,
             ]);
 
         return Inertia::render('Admin/Members', [

@@ -286,15 +286,6 @@ class GoogleCalendarSyncTest extends TestCase
         ]);
 
         $user = User::factory()->create(['nickname' => '時間貸し会員']);
-        $reservation = DayUseReservation::create([
-            'reservation_code' => 'DAY-CALENDAR',
-            'user_id' => $user->id,
-            'guest_name' => $user->nickname,
-            'use_date' => '2026-09-20',
-            'plan' => 'afternoon',
-            'status' => 'confirmed',
-        ]);
-
         Http::fake([
             'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
             'www.googleapis.com/calendar/v3/calendars/*/events' => Http::response([
@@ -303,18 +294,32 @@ class GoogleCalendarSyncTest extends TestCase
             'www.googleapis.com/calendar/v3/calendars/*/events/*' => Http::response([], 204),
         ]);
 
-        app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
+        foreach ([
+            'full_day' => 'エルボスケ 時間貸し 1日',
+            'morning' => 'エルボスケ 時間貸し 午前',
+            'afternoon' => 'エルボスケ 時間貸し 午後',
+        ] as $plan => $summary) {
+            $reservation = DayUseReservation::create([
+                'reservation_code' => 'DAY-CALENDAR-'.strtoupper($plan),
+                'user_id' => $user->id,
+                'guest_name' => $user->nickname,
+                'use_date' => '2026-09-20',
+                'plan' => $plan,
+                'status' => 'confirmed',
+            ]);
 
-        $reservation->refresh();
-        $this->assertSame('day-use-event-1', $reservation->google_calendar_event_id);
-        Http::assertSent(fn ($request) => $request->method() === 'POST'
-            && str_contains($request->url(), '/calendar/v3/calendars/')
-            && $request['summary'] === 'エルボスケ 時間貸し予約'
-            && $request['start']['date'] === '2026-09-20'
-            && $request['end']['date'] === '2026-09-21');
+            app(GoogleCalendarSyncService::class)->createDayUseReservationEvent($reservation);
+
+            $reservation->refresh();
+            $this->assertSame('day-use-event-1', $reservation->google_calendar_event_id);
+            Http::assertSent(fn ($request) => $request->method() === 'POST'
+                && str_contains($request->url(), '/calendar/v3/calendars/')
+                && $request['summary'] === $summary
+                && $request['start']['date'] === '2026-09-20'
+                && $request['end']['date'] === '2026-09-21');
+        }
 
         app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
-
         $this->assertNull($reservation->fresh()->google_calendar_event_id);
     }
 }

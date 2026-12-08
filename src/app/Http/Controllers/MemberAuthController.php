@@ -24,6 +24,7 @@ class MemberAuthController extends Controller
         $isDayUse = $this->isDayUse($request);
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'redirect' => ['nullable', 'string'],
         ], [
             'email.required' => 'メールアドレスを入力してください。',
             'email.email' => '正しい形式のメールアドレスを入力してください。',
@@ -43,11 +44,16 @@ class MemberAuthController extends Controller
             ],
         );
 
+        $registrationParameters = [
+            'pendingRegistration' => $pendingRegistration->id,
+            'token' => $token,
+        ];
+        if ($isDayUse && isset($validated['redirect'])) {
+            $registrationParameters['redirect'] = $this->safeRedirect($validated['redirect'], $request);
+        }
+
         Mail::to($validated['email'])->send(new RegistrationConfirmationMail(
-            route($isDayUse ? 'dayuse.register.verify' : 'register.verify', [
-                'pendingRegistration' => $pendingRegistration->id,
-                'token' => $token,
-            ]),
+            route($isDayUse ? 'dayuse.register.verify' : 'register.verify', $registrationParameters),
             $validated['email'],
         ));
 
@@ -62,12 +68,22 @@ class MemberAuthController extends Controller
         if ($pendingRegistration->used_at || $pendingRegistration->expires_at->isPast() || ! Hash::check($token, $pendingRegistration->token)) {
             $request->session()->forget($pendingRegistrationKey);
 
-            return redirect(($isDayUse ? '/dayuse/register' : '/register').'?expired=1');
+            $parameters = ['expired' => 1];
+            if ($isDayUse && $request->filled('redirect')) {
+                $parameters['redirect'] = $this->safeRedirect($request->string('redirect')->toString(), $request);
+            }
+
+            return redirect()->route($isDayUse ? 'dayuse.register' : 'register', $parameters);
         }
 
         $request->session()->put($pendingRegistrationKey, $pendingRegistration->id);
 
-        return redirect()->route($isDayUse ? 'dayuse.register' : 'register');
+        $parameters = [];
+        if ($isDayUse && $request->filled('redirect')) {
+            $parameters['redirect'] = $this->safeRedirect($request->string('redirect')->toString(), $request);
+        }
+
+        return redirect()->route($isDayUse ? 'dayuse.register' : 'register', $parameters);
     }
 
     public function register(Request $request): RedirectResponse
@@ -194,7 +210,10 @@ class MemberAuthController extends Controller
         $request->session()->forget($this->pendingRegistrationKey($request));
 
         return $this->isDayUse($request)
-            ? redirect('/dayuse/mypage')->with('message', '会員登録が完了しました。')
+            ? redirect()->to($this->safeRedirect(
+                $validated['redirect'] ?? '/dayuse/mypage',
+                $request,
+            ))->with('message', '会員登録が完了しました。')
             : back()->with('message', '会員登録が完了しました。');
     }
 
@@ -244,7 +263,9 @@ class MemberAuthController extends Controller
             return $fallback;
         }
 
-        if ($this->isDayUse($request) && ! str_starts_with($redirect, '/dayuse')) {
+        if ($this->isDayUse($request)
+            && $redirect !== '/dayuse'
+            && ! str_starts_with($redirect, '/dayuse/')) {
             return $fallback;
         }
 

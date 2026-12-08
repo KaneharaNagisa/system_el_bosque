@@ -12,7 +12,7 @@ class DayUseAuthenticate
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::guard('dayuse')->check()) {
-            return redirect('/dayuse/login');
+            return redirect('/dayuse/login?redirect='.urlencode($request->getRequestUri()));
         }
 
         Auth::shouldUse('dayuse');

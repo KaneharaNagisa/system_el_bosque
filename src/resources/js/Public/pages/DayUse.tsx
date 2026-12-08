@@ -470,9 +470,9 @@ export function DayUse() {
                         </div>
                         <Link
                             to={
-                                authMode === "register"
-                                    ? "/dayuse/register"
-                                    : "/dayuse/login"
+                                `${authMode === "register" ? "/dayuse/register" : "/dayuse/login"}?redirect=${encodeURIComponent(
+                                    `/dayuse/reservation?plan=${selectedPlan.key}`,
+                                )}`
                             }
                             className="dayuse-button dayuse-button-primary"
                         >
