@@ -131,6 +131,7 @@ export function DayUseReservation() {
         };
         errors?: Record<string, string>;
     }>().props;
+    const [termsAccepted, setTermsAccepted] = useState(false);
     const plan = {
         morning: {
             name: "午前プラン",
@@ -187,8 +188,24 @@ export function DayUseReservation() {
                     確定から2時間を超えた場合はキャンセルできず、料金が発生します。
                 </p>
             </div>
+            <label className="dayuse-consent">
+                <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    aria-invalid={!!errors.termsAccepted}
+                />
+                <span>
+                    <Link to="/dayuse/terms">時間貸し利用規約</Link>
+                    に同意します
+                    <DayUseRequired />
+                </span>
+            </label>
             {errors.plan && (
                 <p className="dayuse-account-error">{errors.plan}</p>
+            )}
+            {errors.termsAccepted && (
+                <p className="dayuse-account-error">{errors.termsAccepted}</p>
             )}
             <div className="dayuse-reservation-actions">
                 <Link
@@ -200,9 +217,11 @@ export function DayUseReservation() {
                 <button
                     type="button"
                     className="dayuse-button dayuse-button-primary"
+                    disabled={!termsAccepted}
                     onClick={() =>
                         router.post("/dayuse/reservations", {
                             plan: reservationPlan,
+                            termsAccepted,
                         })
                     }
                 >
@@ -231,6 +250,7 @@ export function DayUseRegister() {
     const [emailSent, setEmailSent] = useState(false);
     const [emailError, setEmailError] = useState("");
     const [registerError, setRegisterError] = useState("");
+    const [privacyAccepted, setPrivacyAccepted] = useState(false);
     const { sendRegistrationEmail, register } = useAuth();
     const [profile, setProfile] = useState({
         nickname: "",
@@ -286,6 +306,11 @@ export function DayUseRegister() {
         event.preventDefault();
         setRegisterError("");
 
+        if (!privacyAccepted) {
+            setRegisterError("個人情報の取り扱いに同意してください。");
+            return;
+        }
+
         const passwordIsValid =
             Array.from(profile.password).length >= 8 &&
             /[A-Z]/.test(profile.password) &&
@@ -324,7 +349,7 @@ export function DayUseRegister() {
         };
 
         register(
-            userProfile,
+            { ...userProfile, privacyAccepted },
             redirect,
             () => {},
             (message) => setRegisterError(message),
@@ -729,9 +754,30 @@ export function DayUseRegister() {
                             <DayUseFieldError error={errors.expectations} />
                         </label>
                     </div>
+                    <label className="dayuse-consent">
+                        <input
+                            type="checkbox"
+                            checked={privacyAccepted}
+                            onChange={(event) =>
+                                setPrivacyAccepted(event.target.checked)
+                            }
+                            aria-invalid={!!errors.privacyAccepted}
+                        />
+                        <span>
+                            <Link to="/privacy">個人情報の取り扱い</Link>
+                            を確認し、同意します
+                            <DayUseRequired />
+                        </span>
+                    </label>
+                    {errors.privacyAccepted && (
+                        <p className="dayuse-account-error">
+                            {errors.privacyAccepted}
+                        </p>
+                    )}
                     <button
                         type="submit"
                         className="dayuse-button dayuse-button-primary"
+                        disabled={!privacyAccepted}
                     >
                         会員登録を完了する
                     </button>

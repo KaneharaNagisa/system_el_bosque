@@ -88,11 +88,12 @@ class MemberAuthController extends Controller
 
     public function register(Request $request): RedirectResponse
     {
+        $isDayUse = $this->isDayUse($request);
         $request->merge([
             'nickname' => NicknameNormalizer::normalizeInput($request->input('nickname')),
         ]);
 
-        $validated = $request->validate([
+        $rules = [
             'nickname' => ['required', 'string', 'max:100', new UniqueNickname],
             'password' => [
                 'required',
@@ -118,7 +119,8 @@ class MemberAuthController extends Controller
             'howFound' => ['nullable', 'string', 'max:255'],
             'expectations' => ['nullable', 'string'],
             'redirect' => ['nullable', 'string'],
-        ], [
+        ];
+        $messages = [
             'nickname.required' => 'ニックネームを入力してください。',
             'nickname.string' => 'ニックネームは文字で入力してください。',
             'nickname.max' => 'ニックネームは100文字以内で入力してください。',
@@ -149,7 +151,13 @@ class MemberAuthController extends Controller
             'howFound.string' => '知ったきっかけを正しく入力してください。',
             'concerns.string' => '利用時の懸念を正しく入力してください。',
             'expectations.string' => '期待事項を正しく入力してください。',
-        ]);
+        ];
+        if ($isDayUse) {
+            $rules['privacyAccepted'] = ['accepted'];
+            $messages['privacyAccepted.accepted'] = '個人情報の取り扱いに同意してください。';
+        }
+
+        $validated = $request->validate($rules, $messages);
 
         $pendingRegistration = PendingRegistration::query()
             ->whereKey($request->session()->get($this->pendingRegistrationKey($request)))

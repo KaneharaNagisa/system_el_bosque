@@ -72,6 +72,7 @@ Route::get('/password-reset', fn () => app(PublicSiteController::class)->show('p
 
 if (config('app.dayuse_enabled')) {
     Route::prefix('dayuse')->name('dayuse.')->group(function () {
+        Route::get('/terms', fn () => app(PublicSiteController::class)->show('dayuse-terms'))->name('terms');
         Route::get('/login', fn () => auth('dayuse')->check()
             ? redirect('/dayuse/mypage')
             : app(PublicSiteController::class)->show('dayuse-login'))->name('login');

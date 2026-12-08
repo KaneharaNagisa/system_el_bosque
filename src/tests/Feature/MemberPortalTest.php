@@ -9,6 +9,7 @@ use App\Models\DayUseReservation;
 use App\Models\DayUseSetting;
 use App\Models\Experience;
 use App\Models\News;
+use App\Models\Page;
 use App\Models\PendingRegistration;
 use App\Models\Reservation;
 use App\Models\User;
@@ -647,6 +648,7 @@ class MemberPortalTest extends TestCase
             'password_confirmation' => 'Abcdef1!',
             'phone' => '090-1234-5678',
             'hasPet' => 'none',
+            'privacyAccepted' => true,
         ])->assertRedirect('/dayuse/mypage')
             ->assertSessionHasNoErrors();
 
@@ -673,6 +675,7 @@ class MemberPortalTest extends TestCase
             'password_confirmation' => 'ValidPass1!',
             'phone' => '090-1234-5678',
             'hasPet' => 'none',
+            'privacyAccepted' => true,
         ])->assertSessionHasErrors('nickname');
 
         $this->assertDatabaseMissing('users', [
@@ -711,6 +714,7 @@ class MemberPortalTest extends TestCase
             'password_confirmation' => 'Abcdef1!',
             'phone' => '090-1234-5678',
             'hasPet' => 'none',
+            'privacyAccepted' => true,
             'redirect' => '/dayuse/reservation?plan=afternoon',
         ])->assertRedirect('/dayuse/reservation?plan=afternoon')
             ->assertSessionHasNoErrors();
@@ -739,6 +743,48 @@ class MemberPortalTest extends TestCase
             'password' => 'パスワードを入力してください。',
             'phone' => '電話番号を入力してください。',
         ]);
+    }
+
+    public function test_dayuse_registration_requires_privacy_consent(): void
+    {
+        $pendingRegistration = PendingRegistration::create([
+            'email' => 'dayuse-privacy-consent@example.com',
+            'token' => Hash::make('test-token'),
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->withSession([
+            'dayuse_pending_registration_id' => $pendingRegistration->id,
+        ])->from('/dayuse/register')->post('/dayuse/register', [
+            'nickname' => '個人情報同意なし',
+            'password' => 'Abcdef1!',
+            'password_confirmation' => 'Abcdef1!',
+            'phone' => '090-1234-5678',
+            'hasPet' => 'none',
+        ])->assertSessionHasErrors([
+            'privacyAccepted' => '個人情報の取り扱いに同意してください。',
+        ]);
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'dayuse-privacy-consent@example.com',
+        ]);
+    }
+
+    public function test_dayuse_terms_page_uses_the_published_fixed_page(): void
+    {
+        Page::create([
+            'title' => '時間貸し利用規約',
+            'slug' => 'dayuse-terms',
+            'content' => '# 時間貸し利用規約',
+            'status' => 'published',
+        ]);
+
+        $this->get('/dayuse/terms')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Public/Page')
+                ->where('page', 'dayuse-terms')
+                ->where('fixedPage.title', '時間貸し利用規約'));
     }
 
     public function test_dayuse_logout_preserves_lodging_login_state(): void
@@ -822,6 +868,19 @@ class MemberPortalTest extends TestCase
                 ->where('reservationPlan', 'afternoon'));
     }
 
+    public function test_dayuse_reservation_requires_terms_consent(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user, 'dayuse')
+            ->post('/dayuse/reservations', ['plan' => 'morning'])
+            ->assertSessionHasErrors([
+                'termsAccepted' => '時間貸し利用規約に同意してください。',
+            ]);
+
+        $this->assertSame(0, DayUseReservation::count());
+    }
+
     public function test_dayuse_reservation_page_rejects_guests_and_unknown_plans(): void
     {
         $this->get('/dayuse/reservation?plan=morning')
@@ -857,12 +916,12 @@ class MemberPortalTest extends TestCase
 
         try {
             $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'morning'])
+                ->post('/dayuse/reservations', ['plan' => 'morning', 'termsAccepted' => true])
                 ->assertRedirect('/dayuse/mypage')
                 ->assertSessionHasNoErrors();
 
             $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'afternoon'])
+                ->post('/dayuse/reservations', ['plan' => 'afternoon', 'termsAccepted' => true])
                 ->assertSessionHasErrors('plan');
 
             $reservation = DayUseReservation::where('user_id', $user->id)->firstOrFail();
@@ -889,7 +948,7 @@ class MemberPortalTest extends TestCase
 
         try {
             $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'morning'])
+                ->post('/dayuse/reservations', ['plan' => 'morning', 'termsAccepted' => true])
                 ->assertSessionHasErrors('plan');
 
             $this->assertSame(0, DayUseReservation::count());
@@ -909,7 +968,7 @@ class MemberPortalTest extends TestCase
 
         try {
             $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'afternoon'])
+                ->post('/dayuse/reservations', ['plan' => 'afternoon', 'termsAccepted' => true])
                 ->assertSessionHasErrors('plan');
 
             $this->assertSame(0, DayUseReservation::count());
@@ -1026,7 +1085,7 @@ class MemberPortalTest extends TestCase
 
         try {
             $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'morning'])
+                ->post('/dayuse/reservations', ['plan' => 'morning', 'termsAccepted' => true])
                 ->assertRedirect('/dayuse/mypage');
 
             $morning = DayUseReservation::firstOrFail();
@@ -1035,11 +1094,11 @@ class MemberPortalTest extends TestCase
                 ->assertRedirect('/dayuse/mypage');
 
             $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'full_day'])
+                ->post('/dayuse/reservations', ['plan' => 'full_day', 'termsAccepted' => true])
                 ->assertSessionHasErrors('plan');
 
             $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'afternoon'])
+                ->post('/dayuse/reservations', ['plan' => 'afternoon', 'termsAccepted' => true])
                 ->assertRedirect('/dayuse/mypage')
                 ->assertSessionHasNoErrors();
         } finally {

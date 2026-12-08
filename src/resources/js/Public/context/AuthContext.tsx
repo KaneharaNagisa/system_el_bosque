@@ -19,6 +19,10 @@ export interface UserProfile {
     expectations: string;
 }
 
+type RegistrationProfile = UserProfile & {
+    privacyAccepted?: boolean;
+};
+
 interface AuthContextType {
     user: UserProfile | null;
     isLoggedIn: boolean;
@@ -36,7 +40,7 @@ interface AuthContextType {
         redirect?: string,
     ) => void;
     register: (
-        profile: UserProfile,
+        profile: RegistrationProfile,
         redirect: string,
         onSuccess: () => void,
         onError: (message: string) => void,

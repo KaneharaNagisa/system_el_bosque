@@ -29,7 +29,7 @@ class PublicSiteController extends Controller
     {
         $fixedPage = $this->fixedPage($page);
 
-        if (in_array($page, ['terms', 'privacy'], true) && $fixedPage === null) {
+        if (in_array($page, ['terms', 'privacy', 'dayuse-terms'], true) && $fixedPage === null) {
             abort(404);
         }
 
@@ -247,7 +247,7 @@ class PublicSiteController extends Controller
 
     private function fixedPage(string $page): ?array
     {
-        if (! in_array($page, ['terms', 'privacy'], true)) {
+        if (! in_array($page, ['terms', 'privacy', 'dayuse-terms'], true)) {
             return null;
         }
 
@@ -323,7 +323,7 @@ class PublicSiteController extends Controller
         }
 
         // 時間貸し関連ページを判定
-        $isDayUsePage = in_array($page, ['dayuse', 'dayuse-reservation', 'dayuse-login', 'dayuse-register', 'dayuse-mypage'], true);
+        $isDayUsePage = in_array($page, ['dayuse', 'dayuse-reservation', 'dayuse-login', 'dayuse-register', 'dayuse-mypage', 'dayuse-terms'], true);
 
         // スコープに基づいてメンテナンス画面を表示するか判定
         $shouldShow = $maintenance->scope === 'all';

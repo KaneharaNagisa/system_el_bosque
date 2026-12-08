@@ -359,6 +359,29 @@
     grid-column: 1 / -1;
 }
 
+.dayuse-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 20px 0;
+    color: #3e2f28;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.dayuse-consent input {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+    accent-color: #476b45;
+}
+
+.dayuse-consent a {
+    color: #476b45;
+    text-decoration: underline;
+}
+
 .dayuse-form-label {
     display: flex;
     flex-direction: column;

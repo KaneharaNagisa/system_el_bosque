@@ -19,6 +19,9 @@ class DayUseReservationController extends Controller
     {
         $validated = $request->validate([
             'plan' => ['required', 'in:morning,afternoon,full_day'],
+            'termsAccepted' => ['accepted'],
+        ], [
+            'termsAccepted.accepted' => '時間貸し利用規約に同意してください。',
         ]);
         $useDate = today()->toDateString();
         $setting = DayUseSetting::current();
