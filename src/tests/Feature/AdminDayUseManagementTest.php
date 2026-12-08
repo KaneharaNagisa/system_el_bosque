@@ -43,7 +43,7 @@ class AdminDayUseManagementTest extends TestCase
             'guest_name' => '管理画面利用者',
             'use_date' => '2027-07-15',
             'plan' => 'full_day',
-            'status' => 'completed',
+            'status' => 'noshow',
         ]);
         $session = $this->withSession(['admin_user' => $admin->id]);
 
@@ -63,6 +63,44 @@ class AdminDayUseManagementTest extends TestCase
         $this->assertNull($reservation->fresh()->google_calendar_event_id);
         Http::assertSent(fn ($request) => $request->method() === 'DELETE'
             && str_ends_with($request->url(), '/events/day-use-admin-event'));
+    }
+
+    public function test_admin_manages_day_use_payment_status_separately_from_reservation_status(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-PAYMENT1',
+            'guest_name' => '支払い確認',
+            'use_date' => '2027-07-16',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+        $session = $this->withSession(['admin_user' => $admin->id]);
+
+        $session->get('/admin/day-use/reservations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('reservations.0.paymentStatus', 'unpaid'));
+
+        $session->patch("/admin/day-use/reservations/{$reservation->id}/payment-status", [
+            'payment_status' => 'paid',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('paid', $reservation->fresh()->payment_status);
+        $this->assertSame('confirmed', $reservation->fresh()->status);
+
+        $session->patch("/admin/day-use/reservations/{$reservation->id}/payment-status", [
+            'payment_status' => 'refunded',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('refunded', $reservation->fresh()->payment_status);
+        $session->patch("/admin/day-use/reservations/{$reservation->id}/status", [
+            'status' => 'completed',
+        ])->assertSessionHasErrors('status');
     }
 
     public function test_admin_rejects_multiple_day_use_reservations_on_the_same_date(): void
@@ -165,7 +203,7 @@ class AdminDayUseManagementTest extends TestCase
             ]);
         }
 
-        foreach (['confirmed', 'completed', 'noshow', 'cancelled'] as $index => $status) {
+        foreach (['confirmed', 'confirmed', 'noshow', 'cancelled'] as $index => $status) {
             DayUseReservation::create([
                 'reservation_code' => 'DAY-COUNT-'.($index + 1),
                 'user_id' => $member->id,

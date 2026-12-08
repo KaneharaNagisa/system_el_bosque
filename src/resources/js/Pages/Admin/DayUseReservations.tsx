@@ -21,7 +21,8 @@ interface Reservation {
     guestPhone?: string | null;
     useDate: string;
     plan: "morning" | "afternoon" | "full_day";
-    status: "confirmed" | "completed" | "cancelled" | "noshow";
+    status: "confirmed" | "cancelled" | "noshow";
+    paymentStatus: "unpaid" | "paid" | "refunded";
     note?: string | null;
 }
 
@@ -33,9 +34,14 @@ const planLabels = {
 
 const statusLabels = {
     confirmed: "確定",
-    completed: "利用済み",
     cancelled: "キャンセル",
     noshow: "ドタキャン",
+};
+
+const paymentStatusLabels = {
+    unpaid: "未払い",
+    paid: "支払済",
+    refunded: "返金",
 };
 
 export default function DayUseReservations({
@@ -60,6 +66,7 @@ export default function DayUseReservations({
         use_date: "",
         plan: "morning" as Reservation["plan"],
         status: "confirmed" as Reservation["status"],
+        payment_status: "unpaid" as Reservation["paymentStatus"],
         note: "",
     });
 
@@ -89,6 +96,7 @@ export default function DayUseReservations({
             use_date: new Date().toISOString().slice(0, 10),
             plan: "morning",
             status: "confirmed",
+            payment_status: "unpaid",
             note: "",
         });
         setErrors({});
@@ -104,6 +112,7 @@ export default function DayUseReservations({
             use_date: item.useDate,
             plan: item.plan,
             status: item.status,
+            payment_status: item.paymentStatus,
             note: item.note ?? "",
         });
         setErrors({});
@@ -138,6 +147,17 @@ export default function DayUseReservations({
         router.patch(
             `/admin/day-use/reservations/${item.id}/status`,
             { status: nextStatus },
+            { preserveScroll: true },
+        );
+    };
+
+    const updatePaymentStatus = (
+        item: Reservation,
+        nextStatus: Reservation["paymentStatus"],
+    ) => {
+        router.patch(
+            `/admin/day-use/reservations/${item.id}/payment-status`,
+            { payment_status: nextStatus },
             { preserveScroll: true },
         );
     };
@@ -230,6 +250,7 @@ export default function DayUseReservations({
                                         "会員／利用者",
                                         "電話番号",
                                         "ステータス",
+                                        "支払い状況",
                                         "操作",
                                     ].map((heading) => (
                                         <th
@@ -292,6 +313,30 @@ export default function DayUseReservations({
                                             </select>
                                         </td>
                                         <td className="px-4 py-3">
+                                            <select
+                                                value={item.paymentStatus}
+                                                onChange={(event) =>
+                                                    updatePaymentStatus(
+                                                        item,
+                                                        event.target
+                                                            .value as Reservation["paymentStatus"],
+                                                    )
+                                                }
+                                                className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                                            >
+                                                {Object.entries(paymentStatusLabels).map(
+                                                    ([value, label]) => (
+                                                        <option
+                                                            key={value}
+                                                            value={value}
+                                                        >
+                                                            {label}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                        </td>
+                                        <td className="px-4 py-3">
                                             <button
                                                 type="button"
                                                 onClick={() => openEdit(item)}
@@ -305,7 +350,7 @@ export default function DayUseReservations({
                                 {filtered.length === 0 && (
                                     <tr>
                                         <td
-                                            colSpan={7}
+                                            colSpan={8}
                                             className="px-6 py-8 text-center text-sm text-gray-400"
                                         >
                                             該当する予約はありません
@@ -473,6 +518,30 @@ export default function DayUseReservations({
                                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                 >
                                     {Object.entries(statusLabels).map(
+                                        ([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {label}
+                                            </option>
+                                        ),
+                                    )}
+                                </select>
+                            </label>
+                            <label className="block">
+                                <span className="mb-1 block text-xs text-gray-600">
+                                    支払い状況
+                                </span>
+                                <select
+                                    value={form.payment_status}
+                                    onChange={(event) =>
+                                        setForm({
+                                            ...form,
+                                            payment_status: event.target
+                                                .value as Reservation["paymentStatus"],
+                                        })
+                                    }
+                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                >
+                                    {Object.entries(paymentStatusLabels).map(
                                         ([value, label]) => (
                                             <option key={value} value={value}>
                                                 {label}

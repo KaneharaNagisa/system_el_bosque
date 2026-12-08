@@ -35,6 +35,7 @@ class DayUseReservationController extends Controller
                 'useDate' => $reservation->use_date->format('Y-m-d'),
                 'plan' => $reservation->plan,
                 'status' => $reservation->status,
+                'paymentStatus' => $reservation->payment_status,
                 'note' => $reservation->note,
             ]);
 
@@ -111,7 +112,7 @@ class DayUseReservationController extends Controller
     public function updateStatus(Request $request, int $id): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:confirmed,completed,cancelled,noshow'],
+            'status' => ['required', 'in:confirmed,cancelled,noshow'],
         ]);
 
         $reservation = DayUseReservation::findOrFail($id);
@@ -139,6 +140,19 @@ class DayUseReservationController extends Controller
         return back()->with('message', '時間貸し予約のステータスを更新しました');
     }
 
+    public function updatePaymentStatus(Request $request, int $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'payment_status' => ['required', 'in:unpaid,paid,refunded'],
+        ]);
+
+        DayUseReservation::findOrFail($id)->update([
+            'payment_status' => $validated['payment_status'],
+        ]);
+
+        return back()->with('message', '時間貸し予約の支払い状況を更新しました');
+    }
+
     private function validateReservation(Request $request): array
     {
         return $request->validate([
@@ -147,7 +161,8 @@ class DayUseReservationController extends Controller
             'guest_phone' => ['nullable', 'string', 'max:50'],
             'use_date' => ['required', 'date_format:Y-m-d'],
             'plan' => ['required', 'in:morning,afternoon,full_day'],
-            'status' => ['required', 'in:confirmed,completed,cancelled,noshow'],
+            'status' => ['required', 'in:confirmed,cancelled,noshow'],
+            'payment_status' => ['sometimes', 'in:unpaid,paid,refunded'],
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
     }
@@ -165,6 +180,9 @@ class DayUseReservationController extends Controller
             'use_date' => $validated['use_date'],
             'plan' => $validated['plan'],
             'status' => $validated['status'],
+            ...array_key_exists('payment_status', $validated)
+                ? ['payment_status' => $validated['payment_status']]
+                : [],
             'note' => $validated['note'] ?? null,
         ];
     }

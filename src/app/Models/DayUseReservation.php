@@ -15,6 +15,7 @@ class DayUseReservation extends Model
         'use_date',
         'plan',
         'status',
+        'payment_status',
         'google_calendar_event_id',
         'note',
     ];

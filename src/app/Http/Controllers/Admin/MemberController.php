@@ -49,7 +49,7 @@ class MemberController extends Controller
                 'reservations as lodging_usage_count' => fn ($query) => $query
                     ->where('status', 'confirmed'),
                 'dayUseReservations as day_use_usage_count' => fn ($query) => $query
-                    ->whereIn('status', ['confirmed', 'completed', 'noshow']),
+                    ->whereIn('status', ['confirmed', 'noshow']),
             ])
             ->orderBy('created_at', 'desc')
             ->get()
