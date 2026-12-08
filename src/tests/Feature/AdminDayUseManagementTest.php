@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\Availability;
 use App\Models\DayUseReservation;
 use App\Models\News;
 use App\Models\Reservation;
@@ -103,6 +104,205 @@ class AdminDayUseManagementTest extends TestCase
         ])->assertSessionHasErrors('status');
     }
 
+    public function test_admin_requires_a_registered_member_for_day_use_reservations(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->post('/admin/day-use/reservations', [
+                'guest_name' => '未登録利用者',
+                'use_date' => '2027-07-15',
+                'plan' => 'morning',
+                'status' => 'confirmed',
+            ])
+            ->assertSessionHasErrors([
+                'member_db_id' => '会員を選択してください。',
+            ]);
+
+        $this->assertDatabaseCount('day_use_reservations', 0);
+    }
+
+    public function test_admin_day_use_validation_messages_are_japanese(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $member = User::factory()->create();
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->post('/admin/day-use/reservations', [
+                'member_db_id' => $member->id,
+                'use_date' => '',
+                'plan' => 'morning',
+                'status' => 'confirmed',
+            ])
+            ->assertSessionHasErrors([
+                'use_date' => '利用日を選択してください。',
+            ]);
+    }
+
+    public function test_admin_cannot_change_existing_day_use_date_and_links_member(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $member = User::factory()->create(['nickname' => '会員ニックネーム']);
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-DATELOCK',
+            'user_id' => $member->id,
+            'guest_name' => $member->nickname,
+            'use_date' => '2027-07-15',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+        $session = $this->withSession(['admin_user' => $admin->id]);
+
+        $session->get('/admin/day-use/reservations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('reservations.0.memberId', $member->id)
+                ->where('reservations.0.memberLabel', '会員ニックネーム'));
+
+        $session->patch("/admin/day-use/reservations/{$reservation->id}", [
+            'member_db_id' => $member->id,
+            'use_date' => '2027-07-16',
+            'plan' => 'afternoon',
+            'status' => 'confirmed',
+        ])->assertSessionHasErrors([
+            'use_date' => '既存予約の利用日は変更できません。',
+        ]);
+
+        $this->assertSame('2027-07-15', $reservation->fresh()->use_date->toDateString());
+
+        $session->get("/admin/members?member_id={$member->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('selectedMemberId', $member->id));
+    }
+
+    public function test_admin_day_use_calendar_exposes_availability_and_reservation_blocks(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $member = User::factory()->create();
+        Availability::create([
+            'date' => '2027-07-16',
+            'status' => 'manual_blocked',
+        ]);
+        Reservation::create([
+            'reservation_code' => 'RSV-DAYUSE-BLOCK',
+            'user_id' => $member->id,
+            'check_in' => '2027-07-17',
+            'check_out' => '2027-07-18',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+        $session = $this->withSession(['admin_user' => $admin->id]);
+
+        $session->get('/admin/day-use/reservations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('availabilities.2027-07-16', 'manual_blocked')
+                ->where('bookedDates.0', '2027-07-17')
+                ->has('dayUseSetting.winterStartMonth')
+                ->has('dayUseSetting.winterEndMonth'));
+
+        $session->post('/admin/day-use/reservations', [
+            'member_db_id' => $member->id,
+            'use_date' => '2027-07-16',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ])->assertSessionHasErrors('use_date');
+    }
+
+    public function test_admin_can_register_day_use_on_weekday_without_lodging_reservation(): void
+    {
+        config()->set('services.google_calendar', [
+            'client_id' => 'client-id',
+            'client_secret' => 'client-secret',
+            'refresh_token' => 'refresh-token',
+            'calendar_id' => 'primary',
+        ]);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/calendars/*/events' => Http::response([
+                'id' => 'weekday-day-use-event',
+            ]),
+        ]);
+
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $member = User::factory()->create();
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->post('/admin/day-use/reservations', [
+                'member_db_id' => $member->id,
+                'use_date' => '2027-07-13',
+                'plan' => 'morning',
+                'status' => 'confirmed',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('day_use_reservations', [
+            'user_id' => $member->id,
+            'status' => 'confirmed',
+        ]);
+        $this->assertSame(
+            '2027-07-13',
+            DayUseReservation::where('user_id', $member->id)->firstOrFail()->use_date->toDateString(),
+        );
+    }
+
+    public function test_admin_can_delete_day_use_reservation_and_calendar_event(): void
+    {
+        config()->set('services.google_calendar', [
+            'client_id' => 'client-id',
+            'client_secret' => 'client-secret',
+            'refresh_token' => 'refresh-token',
+            'calendar_id' => 'primary',
+        ]);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/calendars/*/events/*' => Http::response([], 204),
+        ]);
+
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-DELETE01',
+            'guest_name' => '削除確認',
+            'use_date' => '2027-07-16',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+            'google_calendar_event_id' => 'day-use-delete-event',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->delete("/admin/day-use/reservations/{$reservation->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->assertModelMissing($reservation);
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && str_ends_with($request->url(), '/events/day-use-delete-event'));
+    }
+
     public function test_admin_rejects_multiple_day_use_reservations_on_the_same_date(): void
     {
         $admin = Admin::create([
@@ -110,10 +310,11 @@ class AdminDayUseManagementTest extends TestCase
             'email' => 'admin@example.com',
             'password' => 'password',
         ]);
+        $member = User::factory()->create(['nickname' => '午前利用者']);
         $session = $this->withSession(['admin_user' => $admin->id]);
 
         $session->post('/admin/day-use/reservations', [
-            'guest_name' => '午前利用者',
+            'member_db_id' => $member->id,
             'guest_phone' => '090-0000-0000',
             'use_date' => '2027-07-15',
             'plan' => 'morning',
@@ -121,7 +322,7 @@ class AdminDayUseManagementTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $session->post('/admin/day-use/reservations', [
-            'guest_name' => '午後利用者',
+            'member_db_id' => $member->id,
             'guest_phone' => '090-1111-1111',
             'use_date' => '2027-07-15',
             'plan' => 'afternoon',
@@ -142,14 +343,14 @@ class AdminDayUseManagementTest extends TestCase
         $session = $this->withSession(['admin_user' => $admin->id]);
 
         $session->post('/admin/day-use/reservations', [
-            'guest_name' => '午前利用者',
+            'member_db_id' => $user->id,
             'use_date' => '2027-07-15',
             'plan' => 'morning',
             'status' => 'confirmed',
         ])->assertSessionHasNoErrors();
 
         $session->post('/admin/day-use/reservations', [
-            'guest_name' => '1日利用者',
+            'member_db_id' => $user->id,
             'use_date' => '2027-07-15',
             'plan' => 'full_day',
             'status' => 'confirmed',
@@ -168,7 +369,7 @@ class AdminDayUseManagementTest extends TestCase
         ]);
 
         $session->post('/admin/day-use/reservations', [
-            'guest_name' => '重複利用者',
+            'member_db_id' => $user->id,
             'use_date' => '2027-07-20',
             'plan' => 'morning',
             'status' => 'confirmed',

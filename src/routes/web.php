@@ -159,6 +159,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/day-use/reservations/{id}', [DayUseReservationController::class, 'update'])->name('day-use.reservations.update');
         Route::patch('/day-use/reservations/{id}/status', [DayUseReservationController::class, 'updateStatus'])->name('day-use.reservations.status');
         Route::patch('/day-use/reservations/{id}/payment-status', [DayUseReservationController::class, 'updatePaymentStatus'])->name('day-use.reservations.payment-status');
+        Route::delete('/day-use/reservations/{id}', [DayUseReservationController::class, 'destroy'])->name('day-use.reservations.destroy');
 
         // 時間貸しマスタ管理
         Route::get('/master/day-use/pricing', [DayUseSettingController::class, 'index'])->name('master.day-use.pricing.index');

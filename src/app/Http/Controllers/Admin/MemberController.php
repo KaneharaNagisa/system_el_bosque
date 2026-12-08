@@ -21,6 +21,7 @@ class MemberController extends Controller
         $filters = $request->validate([
             'registered_from' => ['nullable', 'date_format:Y-m-d'],
             'registered_to' => ['nullable', 'date_format:Y-m-d'],
+            'member_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         $members = User::query()
@@ -84,6 +85,9 @@ class MemberController extends Controller
                 'registeredFrom' => $filters['registered_from'] ?? '',
                 'registeredTo' => $filters['registered_to'] ?? '',
             ],
+            'selectedMemberId' => isset($filters['member_id'])
+                ? (int) $filters['member_id']
+                : null,
         ]);
     }
 

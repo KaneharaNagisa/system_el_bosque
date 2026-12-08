@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { router } from "@inertiajs/react";
 import AdminLayout from "../../Components/Admin/Layout";
 import {
@@ -121,12 +121,14 @@ const emptyNewForm = {
 export default function Members({
     members: initialMembers,
     filters,
+    selectedMemberId,
 }: {
     members: Member[];
     filters: {
         registeredFrom: string;
         registeredTo: string;
     };
+    selectedMemberId?: number | null;
 }) {
     const [searchQuery, setSearchQuery] = useState("");
     const [filterStatus, setFilterStatus] = useState("all");
@@ -209,6 +211,15 @@ export default function Members({
         setPasswordError("");
         setIsDetailOpen(true);
     };
+
+    useEffect(() => {
+        if (!selectedMemberId) return;
+
+        const linkedMember = initialMembers.find(
+            (member) => member.dbId === selectedMemberId,
+        );
+        if (linkedMember) openMemberEdit(linkedMember);
+    }, [initialMembers, selectedMemberId]);
 
     const setEF = <K extends keyof MemberEditForm>(
         key: K,

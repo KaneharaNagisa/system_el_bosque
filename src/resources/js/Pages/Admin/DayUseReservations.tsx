@@ -1,6 +1,15 @@
 import { useMemo, useState } from "react";
 import { router } from "@inertiajs/react";
-import { CalendarDays, Edit, Plus, Search, X } from "lucide-react";
+import {
+    CalendarDays,
+    ChevronLeft,
+    ChevronRight,
+    Edit,
+    Plus,
+    Search,
+    Trash2,
+    X,
+} from "lucide-react";
 import AdminLayout from "../../Components/Admin/Layout";
 import AdminPagination, {
     useAdminPagination,
@@ -9,6 +18,7 @@ import AdminPagination, {
 interface Member {
     id: number;
     nickname: string;
+    email: string;
     phone?: string | null;
 }
 
@@ -44,12 +54,189 @@ const paymentStatusLabels = {
     refunded: "返金",
 };
 
+const calendarWeekdays = ["日", "月", "火", "水", "木", "金", "土"];
+
+function dayUseDateStatus(
+    date: string,
+    availabilities: Record<string, string>,
+    bookedDates: string[],
+    winterStartMonth: number,
+    winterEndMonth: number,
+    currentReservationDate?: string,
+) {
+    if (bookedDates.includes(date) && date !== currentReservationDate) {
+        return "booked";
+    }
+
+    if (availabilities[date]) return availabilities[date];
+
+    const monthNumber = Number(date.slice(5, 7));
+    const isWinter =
+        winterStartMonth <= winterEndMonth
+            ? monthNumber >= winterStartMonth &&
+              monthNumber <= winterEndMonth
+            : monthNumber >= winterStartMonth || monthNumber <= winterEndMonth;
+
+    return isWinter ? "offseason" : "available";
+}
+
+interface DayUseDatePickerProps {
+    value: string;
+    onChange: (date: string) => void;
+    availabilities: Record<string, string>;
+    bookedDates: string[];
+    winterStartMonth: number;
+    winterEndMonth: number;
+    currentReservationDate?: string;
+}
+
+function DayUseDatePicker({
+    value,
+    onChange,
+    availabilities,
+    bookedDates,
+    winterStartMonth,
+    winterEndMonth,
+    currentReservationDate,
+}: DayUseDatePickerProps) {
+    const initialDate = value ? new Date(`${value}T00:00:00`) : new Date();
+    const [viewDate, setViewDate] = useState(
+        () => new Date(initialDate.getFullYear(), initialDate.getMonth(), 1),
+    );
+    const today = new Date();
+    const todayString = `${today.getFullYear()}-${String(
+        today.getMonth() + 1,
+    ).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstDay = new Date(year, month, 1).getDay();
+    const cells = [
+        ...Array.from({ length: firstDay }, () => null),
+        ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+    ];
+    while (cells.length % 7 !== 0) cells.push(null);
+
+    return (
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+            <div className="flex items-center justify-between bg-[#0a2105] px-4 py-2.5">
+                <button
+                    type="button"
+                    onClick={() =>
+                        setViewDate(new Date(year, month - 1, 1))
+                    }
+                    className="rounded p-1 text-white/70 hover:text-white"
+                >
+                    <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="text-sm font-semibold text-white">
+                    {year}年 {month + 1}月
+                </span>
+                <button
+                    type="button"
+                    onClick={() =>
+                        setViewDate(new Date(year, month + 1, 1))
+                    }
+                    className="rounded p-1 text-white/70 hover:text-white"
+                >
+                    <ChevronRight className="h-4 w-4" />
+                </button>
+            </div>
+            <div className="grid grid-cols-7 bg-gray-50">
+                {calendarWeekdays.map((weekday, index) => (
+                    <div
+                        key={weekday}
+                        className={`py-2 text-center text-xs font-semibold ${
+                            index === 0
+                                ? "text-red-500"
+                                : index === 6
+                                  ? "text-blue-600"
+                                  : "text-gray-500"
+                        }`}
+                    >
+                        {weekday}
+                    </div>
+                ))}
+            </div>
+            <div className="grid grid-cols-7 gap-0.5 p-2">
+                {cells.map((day, index) => {
+                    if (!day) return <div key={`empty-${index}`} />;
+
+                    const date = `${year}-${String(month + 1).padStart(
+                        2,
+                        "0",
+                    )}-${String(day).padStart(2, "0")}`;
+                    const status = dayUseDateStatus(
+                        date,
+                        availabilities,
+                        bookedDates,
+                        winterStartMonth,
+                        winterEndMonth,
+                        currentReservationDate,
+                    );
+                    const available =
+                        status === "available" && date >= todayString;
+                    const selected = value === date && available;
+
+                    return (
+                        <button
+                            type="button"
+                            key={date}
+                            disabled={!available}
+                            onClick={() => onChange(date)}
+                            className={`flex min-h-11 flex-col items-center justify-center rounded text-xs ${
+                                selected
+                                    ? "bg-[#0a2105] font-bold text-white"
+                                    : available
+                                      ? "text-gray-800 hover:bg-green-50"
+                                      : "cursor-not-allowed text-gray-300"
+                            }`}
+                            title={
+                                available
+                                    ? "予約可能"
+                                    : status === "booked"
+                                      ? "予約済み"
+                                      : "予約不可"
+                            }
+                        >
+                            <span>{day}</span>
+                            <span className="text-[10px] font-bold">
+                                {selected
+                                    ? "選択"
+                                    : status === "booked"
+                                      ? "×"
+                                      : !available
+                                        ? "休"
+                                        : "◎"}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="flex justify-center gap-4 border-t border-gray-100 px-3 py-2 text-xs text-gray-500">
+                <span className="text-green-600">◎ 予約可能</span>
+                <span className="text-red-500">× 予約済み</span>
+                <span className="text-gray-400">休 予約不可</span>
+            </div>
+        </div>
+    );
+}
+
 export default function DayUseReservations({
     reservations,
     members,
+    availabilities,
+    bookedDates,
+    dayUseSetting,
 }: {
     reservations: Reservation[];
     members: Member[];
+    availabilities: Record<string, string>;
+    bookedDates: string[];
+    dayUseSetting: {
+        winterStartMonth: number;
+        winterEndMonth: number;
+    };
 }) {
     const [query, setQuery] = useState("");
     const [status, setStatus] = useState("all");
@@ -59,6 +246,8 @@ export default function DayUseReservations({
     const [dateTo, setDateTo] = useState("");
     const [editing, setEditing] = useState<Reservation | null>(null);
     const [isOpen, setIsOpen] = useState(false);
+    const [memberQuery, setMemberQuery] = useState("");
+    const [showMemberDrop, setShowMemberDrop] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [form, setForm] = useState({
         member_db_id: "",
@@ -89,19 +278,47 @@ export default function DayUseReservations({
         [reservations, query, status, paymentStatus, plan, dateFrom, dateTo],
     );
     const pagination = useAdminPagination(filtered);
+    const selectedMember = members.find(
+        (member) => member.id === Number(form.member_db_id),
+    );
+    const memberResults = members.filter((member) => {
+        const normalizedQuery = memberQuery.trim().toLowerCase();
+        if (!normalizedQuery) return true;
+
+        return [
+            member.nickname,
+            member.email,
+            member.phone ?? "",
+            `MBR-${String(member.id).padStart(3, "0")}`,
+        ].some((value) => value.toLowerCase().includes(normalizedQuery));
+    });
 
     const openNew = () => {
+        const today = new Date();
+        const todayString = `${today.getFullYear()}-${String(
+            today.getMonth() + 1,
+        ).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+        const todayStatus = dayUseDateStatus(
+            todayString,
+            availabilities,
+            bookedDates,
+            dayUseSetting.winterStartMonth,
+            dayUseSetting.winterEndMonth,
+        );
+
         setEditing(null);
         setForm({
             member_db_id: "",
             guest_name: "",
             guest_phone: "",
-            use_date: new Date().toISOString().slice(0, 10),
+            use_date: todayStatus === "available" ? todayString : "",
             plan: "morning",
             status: "confirmed",
             payment_status: "unpaid",
             note: "",
         });
+        setMemberQuery("");
+        setShowMemberDrop(false);
         setErrors({});
         setIsOpen(true);
     };
@@ -118,6 +335,8 @@ export default function DayUseReservations({
             payment_status: item.paymentStatus,
             note: item.note ?? "",
         });
+        setMemberQuery("");
+        setShowMemberDrop(false);
         setErrors({});
         setIsOpen(true);
     };
@@ -163,6 +382,20 @@ export default function DayUseReservations({
             { payment_status: nextStatus },
             { preserveScroll: true },
         );
+    };
+
+    const deleteReservation = (item: Reservation) => {
+        if (
+            !window.confirm(
+                `${item.reservationCode} を削除します。削除後は元に戻せません。`,
+            )
+        ) {
+            return;
+        }
+
+        router.delete(`/admin/day-use/reservations/${item.id}`, {
+            preserveScroll: true,
+        });
     };
 
     return (
@@ -306,7 +539,7 @@ export default function DayUseReservations({
                                         "予約番号",
                                         "利用日",
                                         "プラン",
-                                        "会員／利用者",
+                                        "会員名",
                                         "電話番号",
                                         "ステータス",
                                         "支払い状況",
@@ -337,11 +570,16 @@ export default function DayUseReservations({
                                             {planLabels[item.plan]}
                                         </td>
                                         <td className="px-4 py-3 text-sm">
-                                            {item.guestName}
-                                            {item.memberId && (
-                                                <span className="ml-1 text-xs text-[#2c976c]">
-                                                    会員
-                                                </span>
+                                            {item.memberId &&
+                                            item.memberLabel ? (
+                                                <a
+                                                    href={`/admin/members?member_id=${item.memberId}`}
+                                                    className="font-medium text-[#0a2105] underline decoration-gray-300 underline-offset-2 hover:decoration-[#0a2105]"
+                                                >
+                                                    {item.memberLabel}
+                                                </a>
+                                            ) : (
+                                                "−"
                                             )}
                                         </td>
                                         <td className="px-4 py-3 text-sm text-gray-600">
@@ -396,6 +634,7 @@ export default function DayUseReservations({
                                             </select>
                                         </td>
                                         <td className="px-4 py-3">
+                                            <div className="flex items-center gap-1">
                                             <button
                                                 type="button"
                                                 onClick={() => openEdit(item)}
@@ -403,6 +642,17 @@ export default function DayUseReservations({
                                             >
                                                 <Edit className="h-4 w-4" />
                                             </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    deleteReservation(item)
+                                                }
+                                                className="rounded p-2 text-red-500 hover:bg-red-50"
+                                                aria-label="予約を削除"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
@@ -455,87 +705,192 @@ export default function DayUseReservations({
                                     {Object.values(errors)[0]}
                                 </p>
                             )}
-                            <label className="block md:col-span-2">
-                                <span className="mb-1 block text-xs text-gray-600">
-                                    会員
-                                </span>
-                                <select
-                                    value={form.member_db_id}
-                                    onChange={(event) => {
-                                        const member = members.find(
-                                            (entry) =>
-                                                entry.id ===
-                                                Number(event.target.value),
-                                        );
-                                        setForm((current) => ({
-                                            ...current,
-                                            member_db_id: event.target.value,
-                                            guest_name:
-                                                member?.nickname ??
-                                                current.guest_name,
-                                            guest_phone:
-                                                member?.phone ??
-                                                current.guest_phone,
-                                        }));
-                                    }}
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                >
-                                    <option value="">未登録・代理入力</option>
-                                    {members.map((member) => (
-                                        <option
-                                            key={member.id}
-                                            value={member.id}
+                            <section className="md:col-span-2">
+                                <h4 className="mb-3 text-xs font-semibold text-gray-500">
+                                    会員選択
+                                    <span className="ml-1 font-normal text-red-500">
+                                        *必須
+                                    </span>
+                                </h4>
+                                {selectedMember ? (
+                                    <div className="flex items-start gap-3 rounded-lg border-2 border-[#0a2105] bg-[#e8f5e9] p-3">
+                                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a2105] text-sm font-semibold text-white">
+                                            {selectedMember.nickname.charAt(0)}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-semibold text-[#0a2105]">
+                                                {selectedMember.nickname}
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-gray-600">
+                                                {selectedMember.email}
+                                            </p>
+                                            <p className="text-xs text-gray-500">
+                                                {selectedMember.phone || "−"} ／
+                                                MBR-
+                                                {String(
+                                                    selectedMember.id,
+                                                ).padStart(3, "0")}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setForm((current) => ({
+                                                    ...current,
+                                                    member_db_id: "",
+                                                    guest_name: "",
+                                                    guest_phone: "",
+                                                }))
+                                            }
+                                            className="p-1 text-gray-400 hover:text-red-500"
+                                            title="選択を解除"
                                         >
-                                            {member.nickname}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="block">
-                                <span className="mb-1 block text-xs text-gray-600">
-                                    利用者名
-                                </span>
-                                <input
-                                    value={form.guest_name}
-                                    onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            guest_name: event.target.value,
-                                        })
-                                    }
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                />
-                            </label>
-                            <label className="block">
-                                <span className="mb-1 block text-xs text-gray-600">
-                                    電話番号
-                                </span>
-                                <input
-                                    value={form.guest_phone}
-                                    onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            guest_phone: event.target.value,
-                                        })
-                                    }
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                />
-                            </label>
+                                            <X className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="relative">
+                                        <div className="relative">
+                                            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                            <input
+                                                type="text"
+                                                value={memberQuery}
+                                                onChange={(event) => {
+                                                    setMemberQuery(
+                                                        event.target.value,
+                                                    );
+                                                    setShowMemberDrop(true);
+                                                }}
+                                                onFocus={() =>
+                                                    setShowMemberDrop(true)
+                                                }
+                                                placeholder="ニックネーム・メール・電話番号・会員IDで検索"
+                                                className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-4 text-sm outline-none focus:ring-2 focus:ring-[#0a2105]"
+                                            />
+                                        </div>
+                                        {showMemberDrop && (
+                                            <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                                                {memberResults.length ===
+                                                0 ? (
+                                                    <div className="px-4 py-6 text-center">
+                                                        <p className="mb-2 text-sm text-gray-500">
+                                                            該当する会員が見つかりません
+                                                        </p>
+                                                        <a
+                                                            href="/admin/members"
+                                                            className="text-xs text-[#0a2105] underline"
+                                                        >
+                                                            会員登録ページへ
+                                                        </a>
+                                                    </div>
+                                                ) : (
+                                                    memberResults.map(
+                                                        (member) => (
+                                                            <button
+                                                                type="button"
+                                                                key={member.id}
+                                                                onClick={() => {
+                                                                    setForm(
+                                                                        (
+                                                                            current,
+                                                                        ) => ({
+                                                                            ...current,
+                                                                            member_db_id:
+                                                                                String(
+                                                                                    member.id,
+                                                                                ),
+                                                                            guest_name:
+                                                                                member.nickname,
+                                                                            guest_phone:
+                                                                                member.phone ??
+                                                                                "",
+                                                                        }),
+                                                                    );
+                                                                    setMemberQuery(
+                                                                        "",
+                                                                    );
+                                                                    setShowMemberDrop(
+                                                                        false,
+                                                                    );
+                                                                }}
+                                                                className="flex w-full items-center gap-3 border-b border-gray-50 px-4 py-2.5 text-left hover:bg-[#e8f5e9] last:border-0"
+                                                            >
+                                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-600">
+                                                                    {member.nickname.charAt(
+                                                                        0,
+                                                                    )}
+                                                                </div>
+                                                                <div className="min-w-0 flex-1">
+                                                                    <p className="text-sm font-medium text-gray-900">
+                                                                        {
+                                                                            member.nickname
+                                                                        }
+                                                                    </p>
+                                                                    <p className="truncate text-xs text-gray-500">
+                                                                        {
+                                                                            member.email
+                                                                        }{" "}
+                                                                        ／{" "}
+                                                                        {member.phone ||
+                                                                            "−"}
+                                                                    </p>
+                                                                </div>
+                                                                <span className="shrink-0 text-xs text-gray-400">
+                                                                    MBR-
+                                                                    {String(
+                                                                        member.id,
+                                                                    ).padStart(
+                                                                        3,
+                                                                        "0",
+                                                                    )}
+                                                                </span>
+                                                            </button>
+                                                        ),
+                                                    )
+                                                )}
+                                            </div>
+                                        )}
+                                        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                                            予約には会員登録が必須です。
+                                            未登録のお客様は先に
+                                            <a
+                                                href="/admin/members"
+                                                className="ml-1 font-medium underline"
+                                            >
+                                                会員登録
+                                            </a>
+                                            を行ってください。
+                                        </p>
+                                    </div>
+                                )}
+                            </section>
                             <label className="block">
                                 <span className="mb-1 block text-xs text-gray-600">
                                     利用日
                                 </span>
-                                <input
-                                    type="date"
-                                    value={form.use_date}
-                                    onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            use_date: event.target.value,
-                                        })
-                                    }
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                />
+                                {editing ? (
+                                    <div className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
+                                        {form.use_date}
+                                    </div>
+                                ) : (
+                                    <DayUseDatePicker
+                                        value={form.use_date}
+                                        onChange={(useDate) =>
+                                            setForm({
+                                                ...form,
+                                                use_date: useDate,
+                                            })
+                                        }
+                                        availabilities={availabilities}
+                                        bookedDates={bookedDates}
+                                        winterStartMonth={
+                                            dayUseSetting.winterStartMonth
+                                        }
+                                        winterEndMonth={
+                                            dayUseSetting.winterEndMonth
+                                        }
+                                    />
+                                )}
                             </label>
                             <label className="block">
                                 <span className="mb-1 block text-xs text-gray-600">
