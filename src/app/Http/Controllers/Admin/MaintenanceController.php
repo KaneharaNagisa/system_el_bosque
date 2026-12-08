@@ -13,19 +13,33 @@ class MaintenanceController extends Controller
 {
     public function index(): Response
     {
-        $maintenance = Maintenance::first() ?? new Maintenance();
+        $maintenance = Maintenance::first();
+
+        if (!$maintenance) {
+            $maintenance = Maintenance::create([
+                'is_active' => false,
+                'maintenance_type' => 'ongoing',
+                'start_time' => null,
+                'end_time' => null,
+                'reason' => '',
+                'message' => '',
+                'scope' => 'all',
+                'line_official_account' => '',
+                'alert_level' => 'info',
+            ]);
+        }
 
         $data = [
             'id' => $maintenance->id,
             'isActive' => $maintenance->is_active,
-            'maintenanceType' => $maintenance->maintenance_type,
-            'startTime' => $maintenance->start_time?->format('Y-m-d\TH:i'),
-            'endTime' => $maintenance->end_time?->format('Y-m-d\TH:i'),
-            'reason' => $maintenance->reason,
-            'message' => $maintenance->message,
-            'scope' => $maintenance->scope,
-            'lineOfficialAccount' => $maintenance->line_official_account,
-            'alertLevel' => $maintenance->alert_level,
+            'maintenanceType' => $maintenance->maintenance_type ?? 'ongoing',
+            'startTime' => $maintenance->start_time?->format('Y-m-d\TH:i') ?? '',
+            'endTime' => $maintenance->end_time?->format('Y-m-d\TH:i') ?? '',
+            'reason' => $maintenance->reason ?? '',
+            'message' => $maintenance->message ?? '',
+            'scope' => $maintenance->scope ?? 'all',
+            'lineOfficialAccount' => $maintenance->line_official_account ?? '',
+            'alertLevel' => $maintenance->alert_level ?? 'info',
             'createdAt' => $maintenance->created_at?->format('Y-m-d H:i'),
             'updatedAt' => $maintenance->updated_at?->format('Y-m-d H:i'),
         ];

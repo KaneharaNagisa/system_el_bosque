@@ -43,18 +43,32 @@ const alertLevelColors: Record<string, string> = {
     error: "bg-red-100 border-red-300",
 };
 
-export default function Maintenance({ data }: { data: MaintenanceData }) {
+export default function Maintenance({ data }: { data?: MaintenanceData }) {
     const { dayUseEnabled } = usePage<SharedProps>().props;
+
+    // Provide comprehensive default values to prevent undefined states
+    const defaultData = {
+        isActive: data?.isActive ?? false,
+        maintenanceType: data?.maintenanceType ?? 'ongoing',
+        startTime: data?.startTime ?? '',
+        endTime: data?.endTime ?? '',
+        reason: data?.reason ?? '',
+        message: data?.message ?? '',
+        scope: data?.scope ?? 'all',
+        lineOfficialAccount: data?.lineOfficialAccount ?? '',
+        alertLevel: data?.alertLevel ?? 'info',
+    };
+
     const [formData, setFormData] = useState({
-        is_active: data.isActive,
-        maintenance_type: data.maintenanceType,
-        start_time: data.startTime,
-        end_time: data.endTime,
-        reason: data.reason,
-        message: data.message,
-        scope: data.scope,
-        line_official_account: data.lineOfficialAccount,
-        alert_level: data.alertLevel,
+        is_active: defaultData.isActive,
+        maintenance_type: defaultData.maintenanceType,
+        start_time: defaultData.startTime,
+        end_time: defaultData.endTime,
+        reason: defaultData.reason,
+        message: defaultData.message,
+        scope: defaultData.scope,
+        line_official_account: defaultData.lineOfficialAccount,
+        alert_level: defaultData.alertLevel,
     });
 
     const [isEditing, setIsEditing] = useState(false);
@@ -137,12 +151,12 @@ export default function Maintenance({ data }: { data: MaintenanceData }) {
                                 ) : (
                                     <span
                                         className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
-                                            data.isActive
+                                            defaultData.isActive
                                                 ? "bg-green-100 text-green-800"
                                                 : "bg-gray-100 text-gray-800"
                                         }`}
                                     >
-                                        {data.isActive
+                                        {defaultData.isActive
                                             ? "有効"
                                             : "無効"}
                                     </span>
@@ -327,7 +341,7 @@ export default function Maintenance({ data }: { data: MaintenanceData }) {
                                 </>
                             ) : (
                                 <p className="text-sm text-gray-900">
-                                    {data.reason || "-"}
+                                    {defaultData.reason || "-"}
                                 </p>
                             )}
                         </div>
@@ -360,7 +374,7 @@ export default function Maintenance({ data }: { data: MaintenanceData }) {
                                 </>
                             ) : (
                                 <p className="text-sm text-gray-900 whitespace-pre-wrap">
-                                    {data.message || "-"}
+                                    {defaultData.message || "-"}
                                 </p>
                             )}
                         </div>
@@ -408,7 +422,7 @@ export default function Maintenance({ data }: { data: MaintenanceData }) {
                             ) : (
                                 <div className="inline-flex items-center px-3 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium border border-green-200">
                                     <FaHeartbeat className="w-4 h-4 mr-2" />
-                                    {scopeLabels[data.scope] || data.scope}
+                                    {scopeLabels[defaultData.scope] || defaultData.scope}
                                 </div>
                             )}
                         </div>
@@ -454,11 +468,11 @@ export default function Maintenance({ data }: { data: MaintenanceData }) {
                             ) : (
                                 <div
                                     className={`inline-flex items-center px-3 py-2 rounded-lg text-sm font-medium border ${
-                                        alertLevelColors[data.alertLevel]
+                                        alertLevelColors[defaultData.alertLevel]
                                     }`}
                                 >
-                                    {alertLevelLabels[data.alertLevel] ||
-                                        data.alertLevel}
+                                    {alertLevelLabels[defaultData.alertLevel] ||
+                                        defaultData.alertLevel}
                                 </div>
                             )}
                         </div>
@@ -489,14 +503,14 @@ export default function Maintenance({ data }: { data: MaintenanceData }) {
                                 </>
                             ) : (
                                 <>
-                                    {data.lineOfficialAccount ? (
+                                    {defaultData.lineOfficialAccount ? (
                                         <a
-                                            href={data.lineOfficialAccount}
+                                            href={defaultData.lineOfficialAccount}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="text-sm text-blue-600 hover:underline break-all"
                                         >
-                                            {data.lineOfficialAccount}
+                                            {defaultData.lineOfficialAccount}
                                         </a>
                                     ) : (
                                         <p className="text-sm text-gray-500">
@@ -508,7 +522,7 @@ export default function Maintenance({ data }: { data: MaintenanceData }) {
                         </div>
 
                         {/* 更新情報 */}
-                        {!isEditing && data.updatedAt && (
+                        {!isEditing && data?.updatedAt && (
                             <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
                                 <p className="text-xs text-gray-600">
                                     最終更新: {data.updatedAt}
