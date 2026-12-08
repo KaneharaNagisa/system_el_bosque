@@ -19,6 +19,7 @@ import {
     MapPin,
     CalendarClock,
     Settings2,
+    Wrench,
 } from "lucide-react";
 import type { SharedProps } from "../../types";
 
@@ -31,6 +32,7 @@ export type AdminPage =
     | "day-use-pricing"
     | "billing"
     | "news"
+    | "maintenance"
     | "pages"
     | "nearby-information"
     | "master-availability"
@@ -113,6 +115,12 @@ export default function AdminSidebar({
             label: "お知らせ管理",
             icon: Bell,
             path: "/admin/news",
+        },
+        {
+            id: "maintenance" as const,
+            label: "メンテナンス管理",
+            icon: Wrench,
+            path: "/admin/maintenance",
         },
         {
             id: "pages" as const,

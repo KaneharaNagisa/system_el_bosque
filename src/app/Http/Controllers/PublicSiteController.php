@@ -10,6 +10,7 @@ use App\Models\Experience;
 use App\Models\FacilityGalleryItem;
 use App\Models\Faq;
 use App\Models\ImageAsset;
+use App\Models\Maintenance;
 use App\Models\NearbyInformationItem;
 use App\Models\News;
 use App\Models\Page;
@@ -43,9 +44,12 @@ class PublicSiteController extends Controller
 
         $images = ImageAsset::query()->get()->keyBy('key');
 
+        $maintenance = $this->getMaintenance($page);
+
         return Inertia::render('Public/Page', [
             'page' => $page,
             'isTestEnvironment' => config('app.env') !== 'production',
+            'maintenance' => $maintenance,
             'news' => $this->news($page),
             'experiences' => $this->experiences($page),
             'faqs' => $this->faqs($page),
@@ -309,4 +313,39 @@ class PublicSiteController extends Controller
             ->values()
             ->toArray();
     }
+
+    private function getMaintenance(string $page): ?array
+    {
+        $isAccommodationPage = in_array($page, ['reservation', 'reservation-detail', 'reservation-confirm'], true);
+        $isDayUsePage = in_array($page, ['dayuse', 'dayuse-reservation'], true);
+
+        if (!$isAccommodationPage && !$isDayUsePage) {
+            return null;
+        }
+
+        $maintenance = Maintenance::first();
+
+        if (!$maintenance || !$maintenance->is_active || !$maintenance->isCurrentlyUnderMaintenance()) {
+            return null;
+        }
+
+        $userType = $isAccommodationPage ? 'accommodation' : 'dayuse';
+
+        if (!$maintenance->isInScope($userType)) {
+            return null;
+        }
+
+        return [
+            'isActive' => true,
+            'maintenanceType' => $maintenance->maintenance_type,
+            'startTime' => $maintenance->start_time?->format('Y-m-d H:i'),
+            'endTime' => $maintenance->end_time?->format('Y-m-d H:i'),
+            'reason' => $maintenance->reason,
+            'message' => $maintenance->message,
+            'scope' => $maintenance->scope,
+            'lineOfficialAccount' => $maintenance->line_official_account,
+            'alertLevel' => $maintenance->alert_level,
+        ];
+    }
 }
+

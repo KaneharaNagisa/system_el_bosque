@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ExperienceController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\ImageAssetController;
 use App\Http\Controllers\Admin\KpiController;
+use App\Http\Controllers\Admin\MaintenanceController;
 use App\Http\Controllers\Admin\ManualController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\NearbyInformationController;
@@ -184,6 +185,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/news', [NewsController::class, 'store'])->name('news.store');
         Route::patch('/news/{id}', [NewsController::class, 'update'])->name('news.update');
         Route::delete('/news/{id}', [NewsController::class, 'destroy'])->name('news.destroy');
+
+        // メンテナンス管理
+        Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
+        Route::patch('/maintenance', [MaintenanceController::class, 'update'])->name('maintenance.update');
 
         // 固定ページ管理
         Route::get('/pages', [PageController::class, 'index'])->name('pages.index');

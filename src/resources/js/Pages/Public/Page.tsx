@@ -1,4 +1,5 @@
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
+import MaintenanceAlert from "../../Components/MaintenanceAlert";
 import { Layout } from "../../Public/components/Layout";
 import { AuthProvider } from "../../Public/context/AuthContext";
 import { About } from "../../Public/pages/About";
@@ -88,6 +89,20 @@ export default function PublicPage({
     page: keyof typeof pages;
     isTestEnvironment: boolean;
 }) {
+    const { props } = usePage<{
+        maintenance?: {
+            isActive: boolean;
+            maintenanceType: string;
+            startTime?: string;
+            endTime?: string;
+            reason?: string;
+            message: string;
+            scope: string;
+            lineOfficialAccount?: string;
+            alertLevel: string;
+        } | null;
+    }>();
+    const maintenance = props.maintenance;
     const CurrentPage = pages[page] ?? Home;
 
     return (
@@ -102,9 +117,17 @@ export default function PublicPage({
                 </Head>
             )}
             {page.startsWith("dayuse") ? (
-                <CurrentPage />
+                <>
+                    {maintenance && (
+                        <div className="p-4 max-w-full">
+                            <MaintenanceAlert {...maintenance} />
+                        </div>
+                    )}
+                    <CurrentPage />
+                </>
             ) : (
                 <Layout>
+                    {maintenance && <MaintenanceAlert {...maintenance} />}
                     <CurrentPage />
                 </Layout>
             )}
