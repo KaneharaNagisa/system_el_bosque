@@ -378,7 +378,7 @@ export function DayUse() {
                             <li>その他、急なキャンセルや時間変更について</li>
                         </ul>
                         <a
-                            href="https://line.me/R/ti/p/@your-line-id"
+                            href="https://lin.ee/z1AUSno"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="dayuse-button dayuse-button-line"

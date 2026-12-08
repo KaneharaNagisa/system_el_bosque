@@ -345,6 +345,12 @@ export default function Availability({
                                 const isBooked =
                                     day.status === "booked" &&
                                     bookedReservations[day.key];
+                                const isHiddenDayUseBooking =
+                                    !dayUseEnabled &&
+                                    bookedReservations[day.key]
+                                        ?.reservationType === "dayuse";
+                                const isInteractiveBooking =
+                                    isBooked && !isHiddenDayUseBooking;
                                 const isOffseason = day.status === "offseason";
 
                                 return (
@@ -358,19 +364,21 @@ export default function Availability({
                                             "relative p-2 rounded-lg text-center border transition-colors",
                                             cfg.bg,
                                             "border-transparent",
-                                            isBooked
+                                            isInteractiveBooking
                                                 ? "cursor-pointer ring-1 ring-red-300"
                                                 : isOffseason
                                                   ? "cursor-default opacity-50"
                                                   : "hover:ring-2 hover:ring-blue-300",
                                         ].join(" ")}
                                         title={
-                                            isBooked
+                                            isInteractiveBooking
                                                 ? `${day.key}: ${cfg.label} — クリックで予約情報を確認`
+                                                : isHiddenDayUseBooking
+                                                  ? `${day.key}: ${cfg.label}`
                                                 : `${day.key}: ${cfg.label}${isOffseason ? "" : " (クリックで変更)"}`
                                         }
                                     >
-                                        {isBooked && (
+                                        {isInteractiveBooking && (
                                             <FaLock className="absolute top-1 right-1 w-2 h-2 text-red-400" />
                                         )}
                                         <div
