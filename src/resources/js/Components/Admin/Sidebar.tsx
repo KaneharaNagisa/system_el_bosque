@@ -117,12 +117,6 @@ export default function AdminSidebar({
             path: "/admin/news",
         },
         {
-            id: "maintenance" as const,
-            label: "メンテナンス管理",
-            icon: Wrench,
-            path: "/admin/maintenance",
-        },
-        {
             id: "pages" as const,
             label: "固定ページ管理",
             icon: FileText,
@@ -133,6 +127,12 @@ export default function AdminSidebar({
             label: "周辺情報管理",
             icon: MapPin,
             path: "/admin/nearby-information",
+        },
+        {
+            id: "maintenance" as const,
+            label: "メンテナンス管理",
+            icon: Wrench,
+            path: "/admin/maintenance",
         },
     ];
 
