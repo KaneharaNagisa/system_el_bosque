@@ -26,7 +26,7 @@ class MaintenanceController extends Controller
                 'message' => '',
                 'scope' => 'all',
                 'line_official_account' => $lineUrl,
-                'alert_level' => 'info',
+                'alert_level' => 'warning',
             ]);
         }
 
@@ -39,7 +39,6 @@ class MaintenanceController extends Controller
             'reason' => $maintenance->reason ?? '',
             'message' => $maintenance->message ?? '',
             'scope' => $maintenance->scope ?? 'all',
-            'alertLevel' => $maintenance->alert_level ?? 'info',
             'createdAt' => $maintenance->created_at?->format('Y-m-d H:i'),
             'updatedAt' => $maintenance->updated_at?->format('Y-m-d H:i'),
         ];
@@ -59,7 +58,6 @@ class MaintenanceController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:1000'],
             'scope' => ['required', 'in:all,accommodation,dayuse'],
-            'alert_level' => ['required', 'in:info,warning,error'],
         ]);
 
         $maintenance = Maintenance::first() ?? new Maintenance();
@@ -73,7 +71,7 @@ class MaintenanceController extends Controller
             'message' => $request->input('message'),
             'scope' => $request->input('scope'),
             'line_official_account' => $lineUrl,
-            'alert_level' => $request->input('alert_level'),
+            'alert_level' => 'warning',
         ]);
 
         return back()->with('message', 'メンテナンス設定を更新しました');

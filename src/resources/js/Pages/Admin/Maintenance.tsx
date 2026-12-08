@@ -19,7 +19,6 @@ interface MaintenanceData {
     reason: string;
     message: string;
     scope: string;
-    alertLevel: string;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -28,18 +27,6 @@ const scopeLabels: Record<string, string> = {
     all: "全体",
     accommodation: "宿泊のみ",
     dayuse: "時間貸しのみ",
-};
-
-const alertLevelLabels: Record<string, string> = {
-    info: "情報",
-    warning: "警告",
-    error: "エラー",
-};
-
-const alertLevelColors: Record<string, string> = {
-    info: "bg-blue-100 border-blue-300",
-    warning: "bg-yellow-100 border-yellow-300",
-    error: "bg-red-100 border-red-300",
 };
 
 export default function Maintenance({ data }: { data?: MaintenanceData }) {
@@ -54,7 +41,6 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
         reason: data?.reason ?? '',
         message: data?.message ?? '',
         scope: data?.scope ?? 'all',
-        alertLevel: data?.alertLevel ?? 'info',
     };
 
     const [formData, setFormData] = useState({
@@ -65,7 +51,6 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
         reason: defaultData.reason,
         message: defaultData.message,
         scope: defaultData.scope,
-        alert_level: defaultData.alertLevel,
     });
 
     const [isEditing, setIsEditing] = useState(false);
@@ -420,56 +405,6 @@ export default function Maintenance({ data }: { data?: MaintenanceData }) {
                                 <div className="inline-flex items-center px-3 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium border border-green-200">
                                     <FaHeartbeat className="w-4 h-4 mr-2" />
                                     {scopeLabels[defaultData.scope] || defaultData.scope}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* 警告レベル */}
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-900 mb-3">
-                                警告レベル
-                            </label>
-                            {isEditing ? (
-                                <div className="grid grid-cols-3 gap-3">
-                                    {Object.entries(alertLevelLabels).map(
-                                        ([value, label]) => (
-                                            <label
-                                                key={value}
-                                                className={`flex items-center p-3 border rounded-lg cursor-pointer ${alertLevelColors[value]}`}
-                                                style={{
-                                                    opacity:
-                                                        formData.alert_level ===
-                                                        value
-                                                            ? 1
-                                                            : 0.6,
-                                                }}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="alert_level"
-                                                    value={value}
-                                                    checked={
-                                                        formData.alert_level ===
-                                                        value
-                                                    }
-                                                    onChange={handleChange}
-                                                    className="mr-2"
-                                                />
-                                                <span className="text-sm font-medium">
-                                                    {label}
-                                                </span>
-                                            </label>
-                                        )
-                                    )}
-                                </div>
-                            ) : (
-                                <div
-                                    className={`inline-flex items-center px-3 py-2 rounded-lg text-sm font-medium border ${
-                                        alertLevelColors[defaultData.alertLevel]
-                                    }`}
-                                >
-                                    {alertLevelLabels[defaultData.alertLevel] ||
-                                        defaultData.alertLevel}
                                 </div>
                             )}
                         </div>

@@ -322,6 +322,26 @@ class PublicSiteController extends Controller
             return null;
         }
 
+        // 時間貸し関連ページを判定
+        $isDayUsePage = in_array($page, ['dayuse', 'dayuse-reservation', 'dayuse-login', 'dayuse-register', 'dayuse-mypage'], true);
+
+        // スコープに基づいてメンテナンス画面を表示するか判定
+        $shouldShow = $maintenance->scope === 'all';
+        
+        if (!$shouldShow && $maintenance->scope === 'accommodation' && !$isDayUsePage) {
+            // 「宿泊のみ」：時間貸しページ以外すべて（ホーム含む）でメンテナンス画面表示
+            $shouldShow = true;
+        }
+        
+        if (!$shouldShow && $maintenance->scope === 'dayuse' && $isDayUsePage) {
+            // 「時間貸しのみ」：時間貸しページのみメンテナンス画面表示
+            $shouldShow = true;
+        }
+
+        if (!$shouldShow) {
+            return null;
+        }
+
         return [
             'isActive' => true,
             'maintenanceType' => $maintenance->maintenance_type,
