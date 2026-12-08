@@ -19,10 +19,9 @@ class UniqueNickname implements ValidationRule
 
         $normalizedNickname = NicknameNormalizer::forComparison($value);
         $duplicateExists = User::query()
-            ->whereNotNull('nickname')
+            ->where('nickname_key', $normalizedNickname)
             ->when($this->ignoreId !== null, fn ($query) => $query->whereKeyNot($this->ignoreId))
-            ->get(['nickname'])
-            ->contains(fn (User $user) => NicknameNormalizer::forComparison($user->nickname) === $normalizedNickname);
+            ->exists();
 
         if ($duplicateExists) {
             $fail('このニックネームは既に登録されています。');

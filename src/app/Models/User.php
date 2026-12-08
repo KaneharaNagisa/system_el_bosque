@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\NicknameNormalizer;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -55,7 +56,23 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'nickname_key',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if (! $user->isDirty('nickname')) {
+                return;
+            }
+
+            $nickname = NicknameNormalizer::normalizeInput($user->nickname);
+            $user->nickname = $nickname;
+            $user->nickname_key = is_string($nickname)
+                ? NicknameNormalizer::forComparison($nickname)
+                : null;
+        });
+    }
 
     /**
      * Get the attributes that should be cast.

@@ -97,7 +97,6 @@ class MemberPortalTest extends TestCase
     public function test_nickname_must_be_unique_during_member_registration(): void
     {
         User::factory()->create(['nickname' => 'たろう']);
-        User::factory()->create(['nickname' => 'テストＡ']);
         User::factory()->create(['nickname' => 'ﾃｽﾄA']);
         $pendingRegistration = PendingRegistration::create([
             'email' => 'new-member@example.com',
@@ -655,6 +654,45 @@ class MemberPortalTest extends TestCase
 
         $this->assertAuthenticatedAs($user, 'dayuse');
         $this->assertGuest('web');
+    }
+
+    public function test_dayuse_registration_rejects_nickname_used_by_a_lodging_member(): void
+    {
+        User::factory()->create(['nickname' => 'ﾃｽﾄA']);
+        $pendingRegistration = PendingRegistration::create([
+            'email' => 'dayuse-duplicate-nickname@example.com',
+            'token' => Hash::make('test-token'),
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->withSession([
+            'dayuse_pending_registration_id' => $pendingRegistration->id,
+        ])->from('/dayuse/register')->post('/dayuse/register', [
+            'nickname' => 'テストＡ',
+            'password' => 'ValidPass1!',
+            'password_confirmation' => 'ValidPass1!',
+            'phone' => '090-1234-5678',
+            'hasPet' => 'none',
+        ])->assertSessionHasErrors('nickname');
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'dayuse-duplicate-nickname@example.com',
+        ]);
+    }
+
+    public function test_dayuse_registration_rejects_email_used_by_a_lodging_member(): void
+    {
+        Mail::fake();
+        User::factory()->create(['email' => 'shared-member@example.com']);
+
+        $this->from('/dayuse/register')->post('/dayuse/register/email', [
+            'email' => 'shared-member@example.com',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('pending_registrations', [
+            'email' => 'shared-member@example.com',
+        ]);
+        Mail::assertNothingSent();
     }
 
     public function test_dayuse_registration_redirects_to_selected_reservation_plan(): void
