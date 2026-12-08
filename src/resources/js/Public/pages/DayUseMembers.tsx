@@ -8,6 +8,7 @@ import {
 import { FaPlus, FaTrashAlt } from "react-icons/fa";
 import { normalizeNicknameInput } from "../../utils/normalizeNickname";
 import { BirthDatePicker } from "../components/BirthDatePicker";
+import { DayUseHeader } from "../components/DayUseHeader";
 import { useAuth, type UserProfile } from "../context/AuthContext";
 import {
     FAMILY_BIRTH_YEAR_OPTIONS,
@@ -38,15 +39,10 @@ function DayUseAccountShell({
 }) {
     return (
         <div className="dayuse-page dayuse-account-page">
-            <header className="dayuse-header">
-                <Link to="/dayuse" className="dayuse-logo">
-                    El Bosque
-                    <span>時間貸しカフェ</span>
-                </Link>
-                <Link to="/dayuse" className="dayuse-header-button">
-                    時間貸しトップ
-                </Link>
-            </header>
+            <DayUseHeader
+                buttonTo="/dayuse"
+                buttonLabel="時間貸しトップ"
+            />
             <main>
                 <section className="dayuse-account-hero">
                     <span>DAY USE MEMBER</span>

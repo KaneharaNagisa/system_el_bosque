@@ -1,5 +1,6 @@
 import { router, usePage } from "@inertiajs/react";
 import { useState } from "react";
+import { DayUseHeader } from "../components/DayUseHeader";
 import { useAuth } from "../context/AuthContext";
 import { Link } from "../router";
 import "../../../css/dayuse.css";
@@ -128,18 +129,11 @@ export function DayUse() {
 
     return (
         <div className="dayuse-page">
-            <header className="dayuse-header">
-                <a href="#top" className="dayuse-logo">
-                    El Bosque
-                    <span>時間貸しカフェ</span>
-                </a>
-                <Link
-                    to={isLoggedIn ? "/dayuse/mypage" : "/dayuse/login"}
-                    className="dayuse-header-button"
-                >
-                    {isLoggedIn ? "マイページ" : "ログイン / 登録"}
-                </Link>
-            </header>
+            <DayUseHeader
+                scrollToTop
+                buttonTo={isLoggedIn ? "/dayuse/mypage" : "/dayuse/login"}
+                buttonLabel={isLoggedIn ? "マイページ" : "ログイン / 登録"}
+            />
 
             <main id="top">
                 <section
