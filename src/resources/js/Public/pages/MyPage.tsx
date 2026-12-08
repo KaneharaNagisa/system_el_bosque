@@ -266,6 +266,7 @@ export function MyPage() {
         reservations = [],
         reservationCount = 0,
         errors = {},
+        dayUseEnabled = true,
     } = usePage<{
         news?: Array<{
             id: number;
@@ -276,6 +277,7 @@ export function MyPage() {
         reservations?: typeof mockReservations;
         reservationCount?: number;
         errors?: Record<string, string>;
+        dayUseEnabled?: boolean;
     }>().props;
     const databaseNews = news.map((item) => ({
         id: String(item.id),
@@ -1751,8 +1753,12 @@ export function MyPage() {
                                             }}
                                         >
                                             {showDeleteConfirm
-                                                ? "宿泊サイトから退会すると、同じ会員情報を利用する時間貸しサイトも退会扱いとなり、宿泊・時間貸しの双方へログインできなくなります。退会しますか？"
-                                                : "退会すると、宿泊サイトと時間貸しサイトの双方が利用できなくなります。"}
+                                                ? dayUseEnabled
+                                                    ? "宿泊サイトから退会すると、同じ会員情報を利用する時間貸しサイトも退会扱いとなり、宿泊・時間貸しの双方へログインできなくなります。退会しますか？"
+                                                    : "退会すると、宿泊サイトへログインできなくなります。退会しますか？"
+                                                : dayUseEnabled
+                                                  ? "退会すると、宿泊サイトと時間貸しサイトの双方が利用できなくなります。"
+                                                  : "退会すると、宿泊サイトへログインできなくなります。"}
                                         </p>
                                     </div>
                                     {showDeleteConfirm ? (

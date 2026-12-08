@@ -62,7 +62,7 @@ export default function AdminSidebar({
     isMobileOpen,
     onClose,
 }: Props) {
-    const { kpiEnabled } = usePage<SharedProps>().props;
+    const { kpiEnabled, dayUseEnabled } = usePage<SharedProps>().props;
     const menuItems = [
         {
             id: "dashboard" as const,
@@ -92,12 +92,16 @@ export default function AdminSidebar({
             icon: CalendarDays,
             path: "/admin/reservations",
         },
-        {
-            id: "day-use-reservations" as const,
-            label: "時間貸し管理",
-            icon: CalendarClock,
-            path: "/admin/day-use/reservations",
-        },
+        ...(dayUseEnabled
+            ? [
+                  {
+                      id: "day-use-reservations" as const,
+                      label: "時間貸し管理",
+                      icon: CalendarClock,
+                      path: "/admin/day-use/reservations",
+                  },
+              ]
+            : []),
         {
             id: "billing" as const,
             label: "請求管理",
@@ -282,7 +286,7 @@ export default function AdminSidebar({
             <nav className="flex-1 py-4 overflow-y-auto">
                 {menuItems.map(renderMenuItem)}
 
-                {!isMenuCollapsed ? (
+                {dayUseEnabled && (!isMenuCollapsed ? (
                     <>
                         <button
                             onClick={() =>
@@ -359,7 +363,7 @@ export default function AdminSidebar({
                     >
                         <Settings2 className="h-5 w-5" />
                     </button>
-                )}
+                ))}
 
                 {/* マスタ管理 */}
                 {!isMenuCollapsed ? (

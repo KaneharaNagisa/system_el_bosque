@@ -14,7 +14,8 @@ return [
     */
 
     'name' => env('APP_NAME', 'Laravel'),
-    'kpi_enabled' => env('KPI', 'off') === 'on',
+    'kpi_enabled' => filter_var(env('KPI', false), FILTER_VALIDATE_BOOL),
+    'dayuse_enabled' => filter_var(env('DAYUSE', true), FILTER_VALIDATE_BOOL),
 
     /*
     |--------------------------------------------------------------------------

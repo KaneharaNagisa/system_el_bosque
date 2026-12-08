@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import AdminLayout from "../../Components/Admin/Layout";
+import type { SharedProps } from "../../types";
 import {
     FaUsers,
     FaSearch,
@@ -130,6 +131,7 @@ export default function Members({
     };
     selectedMemberId?: number | null;
 }) {
+    const { dayUseEnabled } = usePage<SharedProps>().props;
     const [searchQuery, setSearchQuery] = useState("");
     const [filterStatus, setFilterStatus] = useState("all");
     const [filterPet, setFilterPet] = useState("all");
@@ -599,9 +601,11 @@ export default function Members({
                                     <th className="text-center px-4 py-3 text-xs text-gray-500">
                                         宿泊利用
                                     </th>
-                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                        時間貸し利用
-                                    </th>
+                                    {dayUseEnabled && (
+                                        <th className="text-center px-4 py-3 text-xs text-gray-500">
+                                            時間貸し利用
+                                        </th>
+                                    )}
                                     <th
                                         className="text-left px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                         onClick={() =>
@@ -649,9 +653,11 @@ export default function Members({
                                         <td className="px-4 py-3 text-center text-sm text-gray-600">
                                             {m.lodgingUsageCount}回
                                         </td>
-                                        <td className="px-4 py-3 text-center text-sm text-gray-600">
-                                            {m.dayUseUsageCount}回
-                                        </td>
+                                        {dayUseEnabled && (
+                                            <td className="px-4 py-3 text-center text-sm text-gray-600">
+                                                {m.dayUseUsageCount}回
+                                            </td>
+                                        )}
                                         <td className="px-4 py-3 text-sm text-gray-600">
                                             {m.registeredAt}
                                         </td>
@@ -1002,26 +1008,29 @@ export default function Members({
                                             className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                         />
                                     </label>
-                                    <label className="text-xs text-gray-600">
-                                        時間貸し利用回数
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            value={editForm.dayUseUsageCount}
-                                            onChange={(event) =>
-                                                setEF(
-                                                    "dayUseUsageCount",
-                                                    Math.max(
-                                                        0,
-                                                        Number(
-                                                            event.target.value,
+                                    {dayUseEnabled && (
+                                        <label className="text-xs text-gray-600">
+                                            時間貸し利用回数
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                value={editForm.dayUseUsageCount}
+                                                onChange={(event) =>
+                                                    setEF(
+                                                        "dayUseUsageCount",
+                                                        Math.max(
+                                                            0,
+                                                            Number(
+                                                                event.target
+                                                                    .value,
+                                                            ),
                                                         ),
-                                                    ),
-                                                )
-                                            }
-                                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                        />
-                                    </label>
+                                                    )
+                                                }
+                                                className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                            />
+                                        </label>
+                                    )}
                                 </div>
                                 <label className="block text-xs text-gray-600">
                                     利用時の懸念
@@ -1784,29 +1793,32 @@ export default function Members({
                                                     className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                                 />
                                             </label>
-                                            <label className="block text-xs text-gray-600">
-                                                時間貸し利用回数
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    value={
-                                                        newForm.dayUseUsageCount
-                                                    }
-                                                    onChange={(event) =>
-                                                        setNF(
-                                                            "dayUseUsageCount",
-                                                            Math.max(
-                                                                0,
-                                                                Number(
-                                                                    event.target
-                                                                        .value,
+                                            {dayUseEnabled && (
+                                                <label className="block text-xs text-gray-600">
+                                                    時間貸し利用回数
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        value={
+                                                            newForm.dayUseUsageCount
+                                                        }
+                                                        onChange={(event) =>
+                                                            setNF(
+                                                                "dayUseUsageCount",
+                                                                Math.max(
+                                                                    0,
+                                                                    Number(
+                                                                        event
+                                                                            .target
+                                                                            .value,
+                                                                    ),
                                                                 ),
-                                                            ),
-                                                        )
-                                                    }
-                                                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                                />
-                                            </label>
+                                                            )
+                                                        }
+                                                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                                    />
+                                                </label>
+                                            )}
                                         </div>
                                     </div>
                                 </section>

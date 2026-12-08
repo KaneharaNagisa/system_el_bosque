@@ -7,6 +7,7 @@ export interface AdminUser {
 
 export interface SharedProps {
     kpiEnabled: boolean;
+    dayUseEnabled: boolean;
     auth: {
         admin: AdminUser | null;
     };

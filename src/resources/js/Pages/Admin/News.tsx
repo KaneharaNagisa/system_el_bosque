@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import AdminLayout from "../../Components/Admin/Layout";
+import type { SharedProps } from "../../types";
 import AdminPagination, {
     useAdminPagination,
 } from "../../Components/Admin/Pagination";
@@ -25,6 +26,7 @@ const targetLabels: Record<string, string> = {
 };
 
 export default function News({ news }: { news: NewsItem[] }) {
+    const { dayUseEnabled } = usePage<SharedProps>().props;
     const pagination = useAdminPagination(news);
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<NewsItem | null>(null);
@@ -147,7 +149,7 @@ export default function News({ news }: { news: NewsItem[] }) {
                                         </td>
                                         <td className="px-4 py-3 text-sm text-gray-600">
                                             {targetLabels[n.target] || n.target}
-                                            {n.isDayUseTarget && (
+                                            {dayUseEnabled && n.isDayUseTarget && (
                                                 <span className="ml-1 block text-xs text-[#2c976c]">
                                                     時間貸し向け
                                                 </span>
@@ -326,20 +328,24 @@ export default function News({ news }: { news: NewsItem[] }) {
                                         />
                                     </div>
                                 </div>
-                                <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
-                                    <input
-                                        type="checkbox"
-                                        checked={formData.is_day_use_target}
-                                        onChange={(event) =>
-                                            setFormData((current) => ({
-                                                ...current,
-                                                is_day_use_target:
-                                                    event.target.checked,
-                                            }))
-                                        }
-                                    />
-                                    時間貸し向けにも公開する
-                                </label>
+                                {dayUseEnabled && (
+                                    <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                formData.is_day_use_target
+                                            }
+                                            onChange={(event) =>
+                                                setFormData((current) => ({
+                                                    ...current,
+                                                    is_day_use_target:
+                                                        event.target.checked,
+                                                }))
+                                            }
+                                        />
+                                        時間貸し向けにも公開する
+                                    </label>
+                                )}
                             </div>
                             <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
                                 <button

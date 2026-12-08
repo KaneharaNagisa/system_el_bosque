@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import AdminLayout from "../../Components/Admin/Layout";
+import type { SharedProps } from "../../types";
 import AdminPagination, {
     useAdminPagination,
 } from "../../Components/Admin/Pagination";
@@ -199,6 +200,7 @@ export default function Billing({
     members: Member[];
     dayUseTicketUnitPrice: number;
 }) {
+    const { dayUseEnabled } = usePage<SharedProps>().props;
     const [searchQuery, setSearchQuery] = useState("");
     const [filterStatus, setFilterStatus] = useState("all");
     const [filterReservationStatus, setFilterReservationStatus] =
@@ -526,14 +528,16 @@ export default function Billing({
                                     </p>
                                 </div>
                             </div>
-                            <button
-                                type="button"
-                                onClick={openTicketModal}
-                                className="flex items-center gap-2 rounded-lg bg-[#0a2105] px-4 py-2.5 text-sm text-white hover:bg-[#071a04]"
-                            >
-                                <FaPlus className="w-3.5 h-3.5" />
-                                時間貸し新規追加
-                            </button>
+                            {dayUseEnabled && (
+                                <button
+                                    type="button"
+                                    onClick={openTicketModal}
+                                    className="flex items-center gap-2 rounded-lg bg-[#0a2105] px-4 py-2.5 text-sm text-white hover:bg-[#071a04]"
+                                >
+                                    <FaPlus className="w-3.5 h-3.5" />
+                                    時間貸し新規追加
+                                </button>
+                            )}
                         </div>
                         <div className="flex flex-col gap-3 md:flex-row">
                             <div className="relative flex-1">
@@ -806,7 +810,7 @@ export default function Billing({
                 </div>
             </div>
 
-            {isTicketModalOpen && (
+            {dayUseEnabled && isTicketModalOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4"
                     onClick={() => setIsTicketModalOpen(false)}

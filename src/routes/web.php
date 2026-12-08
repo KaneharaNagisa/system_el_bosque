@@ -63,44 +63,48 @@ Route::post('/register/email', [MemberAuthController::class, 'sendRegistrationEm
 Route::get('/register/verify/{pendingRegistration}/{token}', [MemberAuthController::class, 'verifyRegistrationEmail'])->name('register.verify');
 Route::post('/register', [MemberAuthController::class, 'register'])->name('register.store');
 Route::get('/contact', fn () => app(PublicSiteController::class)->show('contact'));
-Route::get('/dayuse', fn () => app(PublicSiteController::class)->show('dayuse'));
+if (config('app.dayuse_enabled')) {
+    Route::get('/dayuse', fn () => app(PublicSiteController::class)->show('dayuse'));
+}
 Route::post('/contact', [PublicSiteController::class, 'contact'])->name('contact.store');
 Route::get('/password-reset', fn () => app(PublicSiteController::class)->show('password-reset'));
 
-Route::prefix('dayuse')->name('dayuse.')->group(function () {
-    Route::get('/login', fn () => auth('dayuse')->check()
-        ? redirect('/dayuse/mypage')
-        : app(PublicSiteController::class)->show('dayuse-login'))->name('login');
-    Route::post('/login', [MemberAuthController::class, 'login'])->name('login.store');
-    Route::get('/register', fn (Request $request) => app(PublicSiteController::class)->show('dayuse-register', [
-        'registration' => [
-            'email' => $request->session()->get('dayuse_pending_registration_id')
-                ? PendingRegistration::find($request->session()->get('dayuse_pending_registration_id'))?->email
-                : null,
-        ],
-    ]))->name('register');
-    Route::post('/register/email', [MemberAuthController::class, 'sendRegistrationEmail'])->name('register.email');
-    Route::get('/register/verify/{pendingRegistration}/{token}', [MemberAuthController::class, 'verifyRegistrationEmail'])->name('register.verify');
-    Route::post('/register', [MemberAuthController::class, 'register'])->name('register.store');
+if (config('app.dayuse_enabled')) {
+    Route::prefix('dayuse')->name('dayuse.')->group(function () {
+        Route::get('/login', fn () => auth('dayuse')->check()
+            ? redirect('/dayuse/mypage')
+            : app(PublicSiteController::class)->show('dayuse-login'))->name('login');
+        Route::post('/login', [MemberAuthController::class, 'login'])->name('login.store');
+        Route::get('/register', fn (Request $request) => app(PublicSiteController::class)->show('dayuse-register', [
+            'registration' => [
+                'email' => $request->session()->get('dayuse_pending_registration_id')
+                    ? PendingRegistration::find($request->session()->get('dayuse_pending_registration_id'))?->email
+                    : null,
+            ],
+        ]))->name('register');
+        Route::post('/register/email', [MemberAuthController::class, 'sendRegistrationEmail'])->name('register.email');
+        Route::get('/register/verify/{pendingRegistration}/{token}', [MemberAuthController::class, 'verifyRegistrationEmail'])->name('register.verify');
+        Route::post('/register', [MemberAuthController::class, 'register'])->name('register.store');
 
-    Route::middleware('dayuse.auth')->group(function () {
-        Route::get('/mypage', [DayUseMyPageController::class, 'show'])->name('mypage');
-        Route::get('/reservation', fn (Request $request) => app(PublicSiteController::class)->show('dayuse-reservation', [
-            'reservationPlan' => match ($request->string('plan')->toString()) {
-                'morning' => 'morning',
-                'afternoon' => 'afternoon',
-                'full_day' => 'full_day',
-                default => abort(404),
-            },
-        ]))->name('reservation');
-        Route::post('/reservations', [MemberDayUseReservationController::class, 'store'])->name('reservations.store');
-        Route::delete('/reservations/{reservation}', [MemberDayUseReservationController::class, 'cancel'])->name('reservations.cancel');
-        Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
-        Route::patch('/mypage', [MyPageController::class, 'update'])->name('mypage.update');
-        Route::patch('/mypage/password', [MyPageController::class, 'password'])->name('mypage.password');
-        Route::delete('/mypage', [MyPageController::class, 'destroy'])->name('mypage.destroy');
+        Route::middleware('dayuse.auth')->group(function () {
+            Route::get('/mypage', [DayUseMyPageController::class, 'show'])->name('mypage');
+            Route::get('/reservation', fn (Request $request) => app(PublicSiteController::class)->show('dayuse-reservation', [
+                'reservationPlan' => match ($request->string('plan')->toString()) {
+                    'morning' => 'morning',
+                    'afternoon' => 'afternoon',
+                    'full_day' => 'full_day',
+                    default => abort(404),
+                },
+            ]))->name('reservation');
+            Route::post('/reservations', [MemberDayUseReservationController::class, 'store'])->name('reservations.store');
+            Route::delete('/reservations/{reservation}', [MemberDayUseReservationController::class, 'cancel'])->name('reservations.cancel');
+            Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
+            Route::patch('/mypage', [MyPageController::class, 'update'])->name('mypage.update');
+            Route::patch('/mypage/password', [MyPageController::class, 'password'])->name('mypage.password');
+            Route::delete('/mypage', [MyPageController::class, 'destroy'])->name('mypage.destroy');
+        });
     });
-});
+}
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [MemberAuthController::class, 'logout'])->name('logout');
@@ -153,21 +157,25 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/reservations/{id}/support', [ReservationController::class, 'updateSupport'])->name('reservations.support');
         Route::patch('/reservations/{id}/adjustment', [ReservationController::class, 'updateAdjustment'])->name('reservations.adjustment');
 
-        // 時間貸し予約管理
-        Route::get('/day-use/reservations', [DayUseReservationController::class, 'index'])->name('day-use.reservations.index');
-        Route::post('/day-use/reservations', [DayUseReservationController::class, 'store'])->name('day-use.reservations.store');
-        Route::patch('/day-use/reservations/{id}', [DayUseReservationController::class, 'update'])->name('day-use.reservations.update');
-        Route::patch('/day-use/reservations/{id}/status', [DayUseReservationController::class, 'updateStatus'])->name('day-use.reservations.status');
-        Route::patch('/day-use/reservations/{id}/payment-status', [DayUseReservationController::class, 'updatePaymentStatus'])->name('day-use.reservations.payment-status');
-        Route::delete('/day-use/reservations/{id}', [DayUseReservationController::class, 'destroy'])->name('day-use.reservations.destroy');
+        if (config('app.dayuse_enabled')) {
+            // 時間貸し予約管理
+            Route::get('/day-use/reservations', [DayUseReservationController::class, 'index'])->name('day-use.reservations.index');
+            Route::post('/day-use/reservations', [DayUseReservationController::class, 'store'])->name('day-use.reservations.store');
+            Route::patch('/day-use/reservations/{id}', [DayUseReservationController::class, 'update'])->name('day-use.reservations.update');
+            Route::patch('/day-use/reservations/{id}/status', [DayUseReservationController::class, 'updateStatus'])->name('day-use.reservations.status');
+            Route::patch('/day-use/reservations/{id}/payment-status', [DayUseReservationController::class, 'updatePaymentStatus'])->name('day-use.reservations.payment-status');
+            Route::delete('/day-use/reservations/{id}', [DayUseReservationController::class, 'destroy'])->name('day-use.reservations.destroy');
 
-        // 時間貸しマスタ管理
-        Route::get('/master/day-use/pricing', [DayUseSettingController::class, 'index'])->name('master.day-use.pricing.index');
-        Route::patch('/master/day-use/pricing', [DayUseSettingController::class, 'update'])->name('master.day-use.pricing.update');
+            // 時間貸しマスタ管理
+            Route::get('/master/day-use/pricing', [DayUseSettingController::class, 'index'])->name('master.day-use.pricing.index');
+            Route::patch('/master/day-use/pricing', [DayUseSettingController::class, 'update'])->name('master.day-use.pricing.update');
+        }
 
         // 請求管理
         Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
-        Route::post('/billing/day-use-tickets', [BillingController::class, 'storeDayUseTicket'])->name('billing.day-use-tickets.store');
+        if (config('app.dayuse_enabled')) {
+            Route::post('/billing/day-use-tickets', [BillingController::class, 'storeDayUseTicket'])->name('billing.day-use-tickets.store');
+        }
         Route::patch('/billing/{id}', [BillingController::class, 'update'])->name('billing.update');
         Route::patch('/billing/{id}/adjustment', [BillingController::class, 'updateAdjustment'])->name('billing.adjustment');
 

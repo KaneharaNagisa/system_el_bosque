@@ -35,6 +35,7 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'isTestEnvironment' => config('app.env') !== 'production',
             'kpiEnabled' => config('app.kpi_enabled'),
+            'dayUseEnabled' => config('app.dayuse_enabled'),
             'auth' => [
                 'admin' => $request->session()->get('admin_user'),
                 'user' => fn () => $user ? [

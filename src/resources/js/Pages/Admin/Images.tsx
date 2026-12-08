@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import axios from "axios";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import {
     GripVertical,
     Image as ImageIcon,
@@ -8,6 +8,7 @@ import {
     Upload,
 } from "lucide-react";
 import AdminLayout from "../../Components/Admin/Layout";
+import type { SharedProps } from "../../types";
 import AdminPagination, {
     useAdminPagination,
 } from "../../Components/Admin/Pagination";
@@ -79,6 +80,7 @@ export default function Images({
     images: ImageAsset[];
     gallery: GalleryItem[];
 }) {
+    const { dayUseEnabled } = usePage<SharedProps>().props;
     const [items, setItems] = useState(images);
     const [gallery, setGallery] = useState(initialGallery);
     const [uploading, setUploading] = useState<string | null>(null);
@@ -93,7 +95,9 @@ export default function Images({
         { key: "home", label: "トップページ" },
         { key: "about", label: "施設紹介" },
         { key: "area", label: "周辺情報" },
-        { key: "dayuse", label: "時間貸し" },
+        ...(dayUseEnabled
+            ? [{ key: "dayuse", label: "時間貸し" }]
+            : []),
     ];
 
     const upload = async (item: ImageAsset, file: File) => {

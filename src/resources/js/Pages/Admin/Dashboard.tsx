@@ -143,7 +143,7 @@ export default function Dashboard({
     memberRegistrationPeriod,
     reservationStayPeriod,
 }: Props) {
-    const { kpiEnabled } = usePage<SharedProps>().props;
+    const { kpiEnabled, dayUseEnabled } = usePage<SharedProps>().props;
     const menuCards = [
         {
             icon: FaUsers,
@@ -378,6 +378,7 @@ export default function Dashboard({
                 </div>
 
                 {/* 直近の時間貸し予約 */}
+                {dayUseEnabled && (
                 <div className="bg-white rounded-xl border border-gray-200 mb-8">
                     <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                         <h3 className="text-base text-gray-900">
@@ -465,6 +466,7 @@ export default function Dashboard({
                         </table>
                     </div>
                 </div>
+                )}
 
                 {/* 管理メニュー */}
                 <h3 className="text-base text-gray-900 mb-4">管理メニュー</h3>

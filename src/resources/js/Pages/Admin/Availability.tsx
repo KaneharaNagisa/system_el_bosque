@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { router, usePage } from "@inertiajs/react";
 import AdminLayout from "../../Components/Admin/Layout";
+import type { SharedProps } from "../../types";
 import {
     FaCalendarAlt,
     FaChevronLeft,
@@ -84,7 +85,7 @@ export default function Availability({
     availabilities,
     bookedReservations,
 }: Props) {
-    const { flash } = usePage<{
+    const { flash, dayUseEnabled } = usePage<SharedProps & {
         flash?: { message?: string; warning?: string };
     }>().props;
     const today = new Date();
@@ -148,6 +149,12 @@ export default function Availability({
 
     const handleDayClick = (key: string, currentStatus: DayStatus) => {
         if (currentStatus === "booked" && bookedReservations[key]) {
+            if (
+                !dayUseEnabled &&
+                bookedReservations[key].reservationType === "dayuse"
+            ) {
+                return;
+            }
             setModalInfo(bookedReservations[key]);
             setCancelConfirm(false);
             return;

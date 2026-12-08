@@ -19,6 +19,10 @@ class BillingController extends Controller
     public function index(): Response
     {
         $billings = Billing::with(['reservation.user', 'user'])
+            ->when(
+                ! config('app.dayuse_enabled'),
+                fn ($query) => $query->where('billing_type', 'lodging'),
+            )
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($b) {
