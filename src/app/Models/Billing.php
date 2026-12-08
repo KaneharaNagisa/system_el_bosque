@@ -11,8 +11,12 @@ class Billing extends Model
 
     protected $fillable = [
         'billing_code',
+        'billing_type',
+        'user_id',
         'reservation_id',
         'amount',
+        'ticket_count',
+        'purchase_date',
         'breakdown',
         'status',
         'due_date',
@@ -24,9 +28,15 @@ class Billing extends Model
     {
         return [
             'breakdown' => 'array',
+            'purchase_date' => 'date',
             'due_date'  => 'date',
             'paid_at'   => 'datetime',
         ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function reservation(): BelongsTo
@@ -41,13 +51,15 @@ class Billing extends Model
         $refundAmount = (int) ($breakdown['depositRefundAmount'] ?? self::DEPOSIT_REFUND_AMOUNT);
         $amount = (int) $this->amount;
 
-        if ($status === 'paid' && !$refundApplied) {
+        $isDayUseTicket = $this->billing_type === 'day_use_ticket';
+
+        if ($status === 'paid' && !$refundApplied && !$isDayUseTicket) {
             $breakdown['depositRefunded'] = true;
             $breakdown['depositRefundAmount'] = self::DEPOSIT_REFUND_AMOUNT;
             $amount = max(0, $amount - self::DEPOSIT_REFUND_AMOUNT);
         }
 
-        if ($status !== 'paid' && $refundApplied) {
+        if ($status !== 'paid' && $refundApplied && !$isDayUseTicket) {
             $breakdown['depositRefunded'] = null;
             $breakdown['depositRefundAmount'] = null;
             $amount += $refundAmount;

@@ -4,9 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Billing;
+use App\Models\DayUseSetting;
 use App\Models\PriceAdjustment;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,35 +18,54 @@ class BillingController extends Controller
 {
     public function index(): Response
     {
-        $billings = Billing::with(['reservation.user'])
+        $billings = Billing::with(['reservation.user', 'user'])
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($b) {
+                $member = $b->user ?? $b->reservation?->user;
+                $isTicketPurchase = $b->billing_type === 'day_use_ticket';
+
                 return [
                     'id'            => 'BIL-' . str_pad($b->id, 3, '0', STR_PAD_LEFT),
                     'dbId'          => $b->id,
-                    'reservationId' => 'RSV-' . str_pad($b->reservation_id, 3, '0', STR_PAD_LEFT),
-                    'reservationStatus' => $b->reservation->status,
-                    'memberName'    => $this->fullName($b->reservation->user ?? null),
-                    'memberEmail'   => $b->reservation->user->email ?? '−',
-                    'memberPhone'   => $b->reservation->user->phone ?? '−',
-                    'checkIn'       => $b->reservation->check_in->format('Y-m-d'),
-                    'checkOut'      => $b->reservation->check_out->format('Y-m-d'),
-                    'nights'        => $b->reservation->check_in->diffInDays($b->reservation->check_out),
-                    'guests'        => $b->reservation->guests,
-                    'hasPet'        => $b->reservation->has_pet,
-                    'petBreed'      => $b->reservation->pet_breed,
-                    'supportFee'    => $b->reservation->support_fee,
-                    'experiences'   => $b->reservation->experiences ?? [],
+                    'billingType'   => $b->billing_type,
+                    'reservationId' => $b->reservation_id ? 'RSV-' . str_pad($b->reservation_id, 3, '0', STR_PAD_LEFT) : '時間貸し回数券',
+                    'reservationStatus' => $b->reservation?->status ?? 'day_use_ticket',
+                    'memberId'      => $member?->id,
+                    'memberName'    => $isTicketPurchase
+                        ? ($member?->nickname ?? '−')
+                        : $this->fullName($member),
+                    'memberEmail'   => $member?->email ?? '−',
+                    'memberPhone'   => $member?->phone ?? '−',
+                    'checkIn'       => $isTicketPurchase
+                        ? $b->purchase_date?->format('Y-m-d')
+                        : $b->reservation->check_in->format('Y-m-d'),
+                    'checkOut'      => $isTicketPurchase ? '' : $b->reservation->check_out->format('Y-m-d'),
+                    'nights'        => $isTicketPurchase ? 0 : $b->reservation->check_in->diffInDays($b->reservation->check_out),
+                    'guests'        => $b->reservation?->guests ?? 0,
+                    'hasPet'        => $b->reservation?->has_pet ?? 'none',
+                    'petBreed'      => $b->reservation?->pet_breed,
+                    'supportFee'    => $b->reservation?->support_fee ?? false,
+                    'experiences'   => $b->reservation?->experiences ?? [],
+                    'ticketCount'   => $b->ticket_count,
+                    'purchaseDate'  => $b->purchase_date?->format('Y-m-d'),
                     'breakdown'     => $b->breakdown ?? [],
                     'amount'        => $b->amount,
                     'status'        => $b->status,
                     'paidAt'        => $b->paid_at?->format('Y-m-d'),
-                    'dueDate'       => $b->due_date->format('Y-m-d'),
+                    'dueDate'       => $isTicketPurchase ? '' : $b->due_date->format('Y-m-d'),
                     'note'          => $b->note,
                     'createdAt'     => $b->created_at->format('Y-m-d'),
                 ];
             });
+
+        $members = User::orderBy('nickname')->get()->map(fn (User $user) => [
+            'id' => $user->id,
+            'nickname' => $user->nickname,
+            'email' => $user->email,
+            'phone' => $user->phone,
+        ]);
+        $dayUseTicketUnitPrice = DayUseSetting::current()->ticket_unit_price;
 
         $priceAdjustmentRules = PriceAdjustment::where('status', 'active')
             ->orderBy('created_at')
@@ -63,7 +86,40 @@ class BillingController extends Controller
                 'status'              => $r->status,
             ]);
 
-        return Inertia::render('Admin/Billing', compact('billings', 'priceAdjustmentRules'));
+        return Inertia::render('Admin/Billing', compact(
+            'billings',
+            'priceAdjustmentRules',
+            'members',
+            'dayUseTicketUnitPrice',
+        ));
+    }
+
+    public function storeDayUseTicket(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'member_db_id' => ['required', 'integer', 'exists:users,id'],
+            'paid_at' => ['required', 'date'],
+            'ticket_count' => ['required', 'integer', 'min:1'],
+            'amount' => ['required', 'integer', 'min:0'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        Billing::create([
+            'billing_code' => 'BIL-'.Str::upper(Str::random(8)),
+            'billing_type' => 'day_use_ticket',
+            'user_id' => $validated['member_db_id'],
+            'reservation_id' => null,
+            'amount' => $validated['amount'],
+            'ticket_count' => $validated['ticket_count'],
+            'purchase_date' => $validated['paid_at'],
+            'breakdown' => [],
+            'status' => 'paid',
+            'due_date' => $validated['paid_at'],
+            'paid_at' => $validated['paid_at'],
+            'note' => $validated['note'] ?? null,
+        ]);
+
+        return back()->with('message', '時間貸し回数券の購入情報を登録しました');
     }
 
     public function update(Request $request, int $id): RedirectResponse
@@ -87,6 +143,12 @@ class BillingController extends Controller
         ]);
 
         $billing = Billing::findOrFail($id);
+        if ($billing->billing_type !== 'lodging') {
+            throw ValidationException::withMessages([
+                'adjustment' => '時間貸し回数券の購入情報には料金調整を設定できません。',
+            ]);
+        }
+
         $breakdown = $billing->breakdown ?? [];
         $previousAdjustment = (int) ($breakdown['adjustment'] ?? 0);
         $newAdj = (int) $request->adjustment;

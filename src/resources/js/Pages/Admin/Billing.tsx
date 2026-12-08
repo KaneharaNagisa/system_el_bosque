@@ -18,7 +18,15 @@ import {
     FaEdit,
     FaCheckCircle,
     FaBan,
+    FaPlus,
 } from "react-icons/fa";
+
+interface Member {
+    id: number;
+    nickname: string;
+    email: string;
+    phone?: string | null;
+}
 
 interface PriceRule {
     id: string;
@@ -60,8 +68,10 @@ interface ExperienceItem {
 interface Billing {
     id: string;
     dbId: number;
+    billingType: "lodging" | "day_use_ticket";
     reservationId: string;
     reservationStatus: string;
+    memberId?: number | null;
     memberName: string;
     memberEmail: string;
     memberPhone: string;
@@ -73,6 +83,8 @@ interface Billing {
     petBreed?: string;
     supportFee: boolean;
     experiences: ExperienceItem[];
+    ticketCount?: number | null;
+    purchaseDate?: string | null;
     breakdown: PriceBreakdown;
     amount: number;
     status: string;
@@ -127,6 +139,10 @@ const reservationStatusBadge = (status: string) => {
         cancelled: { label: "キャンセル", cls: "bg-red-100 text-red-800" },
         noshow: { label: "ドタキャン", cls: "bg-purple-100 text-purple-800" },
         pending: { label: "保留中", cls: "bg-yellow-100 text-yellow-800" },
+        day_use_ticket: {
+            label: "回数券購入",
+            cls: "bg-purple-100 text-purple-800",
+        },
     };
     const value = map[status] || {
         label: status,
@@ -175,9 +191,13 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 export default function Billing({
     billings,
     priceAdjustmentRules,
+    members,
+    dayUseTicketUnitPrice,
 }: {
     billings: Billing[];
     priceAdjustmentRules: PriceRule[];
+    members: Member[];
+    dayUseTicketUnitPrice: number;
 }) {
     const [searchQuery, setSearchQuery] = useState("");
     const [filterStatus, setFilterStatus] = useState("all");
@@ -201,6 +221,35 @@ export default function Billing({
     const [editAdjustmentNote, setEditAdjustmentNote] = useState("");
     const [editAdjustmentRuleId, setEditAdjustmentRuleId] = useState("");
     const [adjustmentSaved, setAdjustmentSaved] = useState(false);
+    const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+    const [ticketMemberQuery, setTicketMemberQuery] = useState("");
+    const [ticketErrors, setTicketErrors] = useState<Record<string, string>>(
+        {},
+    );
+    const [ticketForm, setTicketForm] = useState({
+        member_db_id: "",
+        ticket_count: "6",
+        amount: String(dayUseTicketUnitPrice * 6),
+        paid_at: today,
+        note: "",
+    });
+    const ticketSelectedMember = members.find(
+        (member) => member.id === Number(ticketForm.member_db_id),
+    );
+    const ticketMemberResults = members
+        .filter((member) => {
+            const query = ticketMemberQuery.trim().toLowerCase();
+            return (
+                !query ||
+                [
+                    member.nickname,
+                    member.email,
+                    member.phone ?? "",
+                    `MBR-${String(member.id).padStart(3, "0")}`,
+                ].some((value) => value.toLowerCase().includes(query))
+            );
+        })
+        .slice(0, 15);
 
     // 保存後にInertiaがbillingsプロップを更新したら、モーダルのデータも同期する
     useEffect(() => {
@@ -368,6 +417,38 @@ export default function Billing({
         );
     };
 
+    const openTicketModal = () => {
+        setTicketForm({
+            member_db_id: "",
+            ticket_count: "6",
+            amount: String(dayUseTicketUnitPrice * 6),
+            paid_at: today,
+            note: "",
+        });
+        setTicketMemberQuery("");
+        setTicketErrors({});
+        setIsTicketModalOpen(true);
+    };
+
+    const saveTicketPurchase = () => {
+        router.post(
+            "/admin/billing/day-use-tickets",
+            {
+                ...ticketForm,
+                member_db_id: Number(ticketForm.member_db_id),
+                ticket_count: Number(ticketForm.ticket_count),
+                amount: Number(ticketForm.amount),
+                paid_at: ticketForm.paid_at,
+                note: ticketForm.note.trim() || null,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => setIsTicketModalOpen(false),
+                onError: (errors) => setTicketErrors(errors),
+            },
+        );
+    };
+
     return (
         <AdminLayout currentPage="billing" title="請求管理">
             <div className="max-w-7xl mx-auto">
@@ -430,19 +511,29 @@ export default function Billing({
                 {/* ── 一覧テーブル ── */}
                 <div className="bg-white rounded-xl border border-gray-200">
                     <div className="px-6 py-4 border-b border-gray-200">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                                <FaCreditCard className="w-4 h-4 text-purple-600" />
+                        <div className="flex items-center justify-between gap-3 mb-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                                    <FaCreditCard className="w-4 h-4 text-purple-600" />
+                                </div>
+                                <div>
+                                    <h2 className="text-base text-gray-900">
+                                        支払一覧
+                                    </h2>
+                                    <p className="text-xs text-gray-500">
+                                        全{billings.length}件 | 検索結果:{" "}
+                                        {filtered.length}件
+                                    </p>
+                                </div>
                             </div>
-                            <div>
-                                <h2 className="text-base text-gray-900">
-                                    支払一覧
-                                </h2>
-                                <p className="text-xs text-gray-500">
-                                    全{billings.length}件 | 検索結果:{" "}
-                                    {filtered.length}件
-                                </p>
-                            </div>
+                            <button
+                                type="button"
+                                onClick={openTicketModal}
+                                className="flex items-center gap-2 rounded-lg bg-[#0a2105] px-4 py-2.5 text-sm text-white hover:bg-[#071a04]"
+                            >
+                                <FaPlus className="w-3.5 h-3.5" />
+                                時間貸し新規追加
+                            </button>
                         </div>
                         <div className="flex flex-col gap-3 md:flex-row">
                             <div className="relative flex-1">
@@ -484,6 +575,9 @@ export default function Billing({
                                 <option value="cancelled">キャンセル</option>
                                 <option value="noshow">ドタキャン</option>
                                 <option value="pending">保留中</option>
+                                <option value="day_use_ticket">
+                                    回数券購入
+                                </option>
                             </select>
                         </div>
                         <div className="grid grid-cols-1 gap-3 mt-3 sm:grid-cols-2">
@@ -580,7 +674,7 @@ export default function Billing({
                                             {b.checkIn}
                                         </td>
                                         <td className="px-4 py-3 text-sm text-gray-600">
-                                            {b.checkOut}
+                                            {b.checkOut || "−"}
                                         </td>
                                         <td className="px-4 py-3 text-right">
                                             <div className="text-sm text-gray-900 font-medium">
@@ -593,7 +687,13 @@ export default function Billing({
                                             )}
                                         </td>
                                         <td className="px-4 py-3">
-                                            {(() => {
+                                            {b.billingType ===
+                                            "day_use_ticket" ? (
+                                                <span className="text-xs text-gray-300">
+                                                    —
+                                                </span>
+                                            ) : (
+                                                (() => {
                                                 const rule = b.breakdown
                                                     ?.adjustmentRuleId
                                                     ? priceAdjustmentRules.find(
@@ -667,10 +767,11 @@ export default function Billing({
                                                         —
                                                     </span>
                                                 );
-                                            })()}
+                                                })()
+                                            )}
                                         </td>
                                         <td className="px-4 py-3 text-sm text-gray-600">
-                                            {b.dueDate}
+                                            {b.dueDate || "−"}
                                         </td>
                                         <td className="px-4 py-3 text-sm text-gray-600">
                                             {b.paidAt || "−"}
@@ -705,6 +806,265 @@ export default function Billing({
                 </div>
             </div>
 
+            {isTicketModalOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4"
+                    onClick={() => setIsTicketModalOpen(false)}
+                >
+                    <div
+                        className="my-8 w-full max-w-xl rounded-xl bg-white"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+                            <div>
+                                <h3 className="text-base font-medium text-gray-900">
+                                    時間貸し回数券の購入登録
+                                </h3>
+                                <p className="mt-1 text-xs text-gray-500">
+                                    回数券を購入された会員と購入内容を入力します
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsTicketModalOpen(false)}
+                                className="p-1 text-gray-400 hover:text-gray-600"
+                            >
+                                <FaTimes className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="space-y-5 px-6 py-5">
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-gray-700">
+                                    購入者
+                                    <span className="ml-1 text-red-500">*</span>
+                                </label>
+                                {ticketSelectedMember ? (
+                                    <div className="flex items-center gap-3 rounded-lg border-2 border-[#0a2105] bg-[#e8f5e9] p-3">
+                                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0a2105] text-sm font-semibold text-white">
+                                            {ticketSelectedMember.nickname.charAt(
+                                                0,
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-semibold text-[#0a2105]">
+                                                {ticketSelectedMember.nickname}
+                                            </p>
+                                            <p className="text-xs text-gray-600">
+                                                {ticketSelectedMember.email}
+                                            </p>
+                                            <p className="text-xs text-gray-500">
+                                                {ticketSelectedMember.phone ||
+                                                    "−"}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setTicketForm((current) => ({
+                                                    ...current,
+                                                    member_db_id: "",
+                                                }));
+                                                setTicketMemberQuery("");
+                                            }}
+                                            className="text-xs text-red-500 hover:underline"
+                                        >
+                                            変更
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="relative">
+                                        <FaSearch className="absolute left-3 top-3 h-3.5 w-3.5 text-gray-400" />
+                                        <input
+                                            type="search"
+                                            value={ticketMemberQuery}
+                                            onChange={(event) =>
+                                                setTicketMemberQuery(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="ニックネーム、メール、電話番号で検索"
+                                            className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-[#0a2105]"
+                                        />
+                                        <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-gray-200">
+                                            {ticketMemberResults.length > 0 ? (
+                                                ticketMemberResults.map(
+                                                    (member) => (
+                                                        <button
+                                                            type="button"
+                                                            key={member.id}
+                                                            onClick={() => {
+                                                                setTicketForm(
+                                                                    (
+                                                                        current,
+                                                                    ) => ({
+                                                                        ...current,
+                                                                        member_db_id:
+                                                                            String(
+                                                                                member.id,
+                                                                            ),
+                                                                    }),
+                                                                );
+                                                                setTicketErrors(
+                                                                    (
+                                                                        current,
+                                                                    ) => ({
+                                                                        ...current,
+                                                                        member_db_id:
+                                                                            "",
+                                                                    }),
+                                                                );
+                                                            }}
+                                                            className="flex w-full items-center justify-between border-b border-gray-100 px-3 py-2 text-left last:border-0 hover:bg-gray-50"
+                                                        >
+                                                            <span>
+                                                                <span className="block text-sm text-gray-900">
+                                                                    {
+                                                                        member.nickname
+                                                                    }
+                                                                </span>
+                                                                <span className="block text-xs text-gray-500">
+                                                                    {
+                                                                        member.email
+                                                                    }
+                                                                </span>
+                                                            </span>
+                                                            <span className="text-xs text-gray-400">
+                                                                MBR-
+                                                                {String(
+                                                                    member.id,
+                                                                ).padStart(
+                                                                    3,
+                                                                    "0",
+                                                                )}
+                                                            </span>
+                                                        </button>
+                                                    ),
+                                                )
+                                            ) : (
+                                                <p className="px-3 py-4 text-center text-xs text-gray-500">
+                                                    該当する会員がいません
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                                {ticketErrors.member_db_id && (
+                                    <p className="mt-1 text-xs text-red-600">
+                                        {ticketErrors.member_db_id}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <label className="text-xs font-medium text-gray-700">
+                                    支払日
+                                    <span className="ml-1 text-red-500">*</span>
+                                    <input
+                                        type="date"
+                                        value={ticketForm.paid_at}
+                                        onChange={(event) =>
+                                            setTicketForm((current) => ({
+                                                ...current,
+                                                paid_at:
+                                                    event.target.value,
+                                            }))
+                                        }
+                                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal"
+                                    />
+                                    {ticketErrors.paid_at && (
+                                        <span className="mt-1 block text-red-600">
+                                            {ticketErrors.paid_at}
+                                        </span>
+                                    )}
+                                </label>
+                                <label className="text-xs font-medium text-gray-700">
+                                    回数券枚数
+                                    <span className="ml-1 text-red-500">*</span>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={ticketForm.ticket_count}
+                                        onChange={(event) => {
+                                            const ticketCount =
+                                                event.target.value;
+                                            setTicketForm((current) => ({
+                                                ...current,
+                                                ticket_count: ticketCount,
+                                                amount: String(
+                                                    Number(ticketCount || 0) *
+                                                        dayUseTicketUnitPrice,
+                                                ),
+                                            }));
+                                        }}
+                                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal"
+                                    />
+                                    {ticketErrors.ticket_count && (
+                                        <span className="mt-1 block text-red-600">
+                                            {ticketErrors.ticket_count}
+                                        </span>
+                                    )}
+                                </label>
+                                <label className="text-xs font-medium text-gray-700">
+                                    合計金額
+                                    <span className="ml-1 text-red-500">*</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={ticketForm.amount}
+                                        onChange={(event) =>
+                                            setTicketForm((current) => ({
+                                                ...current,
+                                                amount: event.target.value,
+                                            }))
+                                        }
+                                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal"
+                                    />
+                                    {ticketErrors.amount && (
+                                        <span className="mt-1 block text-red-600">
+                                            {ticketErrors.amount}
+                                        </span>
+                                    )}
+                                </label>
+                            </div>
+
+                            <label className="block text-xs font-medium text-gray-700">
+                                備考
+                                <textarea
+                                    value={ticketForm.note}
+                                    onChange={(event) =>
+                                        setTicketForm((current) => ({
+                                            ...current,
+                                            note: event.target.value,
+                                        }))
+                                    }
+                                    rows={3}
+                                    maxLength={1000}
+                                    className="mt-1 w-full resize-y rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal"
+                                />
+                            </label>
+                        </div>
+
+                        <div className="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
+                            <button
+                                type="button"
+                                onClick={() => setIsTicketModalOpen(false)}
+                                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                            >
+                                キャンセル
+                            </button>
+                            <button
+                                type="button"
+                                onClick={saveTicketPurchase}
+                                className="rounded-lg bg-[#0a2105] px-4 py-2 text-sm text-white hover:bg-[#071a04]"
+                            >
+                                登録する
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* ════════════════════════════════════════
                 詳細モーダル
             ════════════════════════════════════════ */}
@@ -721,8 +1081,10 @@ export default function Billing({
                         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between sticky top-0 bg-white rounded-t-xl z-10">
                             <div>
                                 <p className="text-xs text-gray-400 mb-0.5">
-                                    請求ID: {selected.id} ／ 予約ID:{" "}
-                                    {selected.reservationId}
+                                    請求ID: {selected.id} ／{" "}
+                                    {selected.billingType === "lodging"
+                                        ? `予約ID: ${selected.reservationId}`
+                                        : "時間貸し回数券購入"}
                                 </p>
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <h3 className="text-base text-gray-900">
@@ -743,7 +1105,11 @@ export default function Billing({
                             {/* 宿泊者情報 */}
                             <Section
                                 icon={<FaUser className="w-3 h-3" />}
-                                title="宿泊者情報"
+                                title={
+                                    selected.billingType === "lodging"
+                                        ? "宿泊者情報"
+                                        : "購入者情報"
+                                }
                             >
                                 <div className="bg-gray-50 rounded-lg px-4 py-1">
                                     <InfoRow
@@ -771,7 +1137,36 @@ export default function Billing({
                                 </div>
                             </Section>
 
+                            {selected.billingType === "day_use_ticket" && (
+                                <Section
+                                    icon={<FaCreditCard className="w-3 h-3" />}
+                                    title="回数券購入内容"
+                                >
+                                    <div className="bg-gray-50 rounded-lg px-4 py-1">
+                                        <InfoRow
+                                            label="購入日"
+                                            value={selected.purchaseDate ?? "−"}
+                                        />
+                                        <InfoRow
+                                            label="購入枚数"
+                                            value={`${selected.ticketCount ?? 0}枚`}
+                                        />
+                                        <InfoRow
+                                            label="合計金額"
+                                            value={`¥${selected.amount.toLocaleString()}`}
+                                        />
+                                        {selected.note && (
+                                            <InfoRow
+                                                label="備考"
+                                                value={selected.note}
+                                            />
+                                        )}
+                                    </div>
+                                </Section>
+                            )}
+
                             {/* 宿泊内容 */}
+                            {selected.billingType === "lodging" && (
                             <Section
                                 icon={<FaBed className="w-3 h-3" />}
                                 title="宿泊内容"
@@ -826,9 +1221,11 @@ export default function Billing({
                                     )}
                                 </div>
                             </Section>
+                            )}
 
                             {/* 体験オプション */}
-                            {Array.isArray(selected.experiences) &&
+                            {selected.billingType === "lodging" &&
+                                Array.isArray(selected.experiences) &&
                                 selected.experiences.length > 0 && (
                                     <Section
                                         icon={<FaStar className="w-3 h-3" />}
@@ -900,6 +1297,7 @@ export default function Billing({
                                 )}
 
                             {/* 料金内訳 */}
+                            {selected.billingType === "lodging" && (
                             <Section
                                 icon={<FaYenSign className="w-3 h-3" />}
                                 title="料金内訳"
@@ -1100,8 +1498,10 @@ export default function Billing({
                                     ※ お支払いはすべて来場時現金払いとなります
                                 </p>
                             </Section>
+                            )}
 
                             {/* 料金調整を変更 */}
+                            {selected.billingType === "lodging" && (
                             <Section
                                 icon={<FaYenSign className="w-3 h-3" />}
                                 title="料金調整を変更"
@@ -1361,6 +1761,7 @@ export default function Billing({
                                     </button>
                                 </div>
                             </Section>
+                            )}
 
                             {/* 支払情報 */}
                             <Section
@@ -1372,10 +1773,12 @@ export default function Billing({
                                         label="現在の状態"
                                         value={statusBadge(selected.status)}
                                     />
-                                    <InfoRow
-                                        label="支払期限"
-                                        value={selected.dueDate}
-                                    />
+                                    {selected.billingType === "lodging" && (
+                                        <InfoRow
+                                            label="支払期限"
+                                            value={selected.dueDate}
+                                        />
+                                    )}
                                     <InfoRow
                                         label="支払日"
                                         value={

@@ -167,6 +167,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // 請求管理
         Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
+        Route::post('/billing/day-use-tickets', [BillingController::class, 'storeDayUseTicket'])->name('billing.day-use-tickets.store');
         Route::patch('/billing/{id}', [BillingController::class, 'update'])->name('billing.update');
         Route::patch('/billing/{id}/adjustment', [BillingController::class, 'updateAdjustment'])->name('billing.adjustment');
 

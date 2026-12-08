@@ -65,6 +65,48 @@ class AdminReservationPaymentTest extends TestCase
                 ->where('filters.payment', 'paid'));
     }
 
+    public function test_admin_can_register_day_use_ticket_purchase_in_billing_management(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $member = User::factory()->create([
+            'nickname' => 'チケット購入者',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->post('/admin/billing/day-use-tickets', [
+                'member_db_id' => $member->id,
+                'ticket_count' => 6,
+                'amount' => 12000,
+                'paid_at' => '2026-12-08',
+                'note' => '現地購入',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $billing = Billing::firstOrFail();
+        $this->assertSame('day_use_ticket', $billing->billing_type);
+        $this->assertNull($billing->reservation_id);
+        $this->assertSame($member->id, $billing->user_id);
+        $this->assertSame(6, $billing->ticket_count);
+        $this->assertSame(12000, $billing->amount);
+        $this->assertSame('2026-12-08', $billing->purchase_date->toDateString());
+        $this->assertSame('paid', $billing->status);
+        $this->assertSame('2026-12-08', $billing->paid_at->toDateString());
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->get('/admin/billing')
+            ->assertOk()
+            ->assertInertia(fn(Assert $page) => $page
+                ->where('billings.0.billingType', 'day_use_ticket')
+                ->where('billings.0.memberName', 'チケット購入者')
+                ->where('billings.0.ticketCount', 6)
+                ->where('billings.0.amount', 12000)
+                ->where('billings.0.purchaseDate', '2026-12-08'));
+    }
+
     private function registerReservation(string $payment): Billing
     {
         $admin = Admin::create([
