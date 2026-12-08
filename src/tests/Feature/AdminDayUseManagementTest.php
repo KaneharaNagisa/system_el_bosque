@@ -17,6 +17,45 @@ class AdminDayUseManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_dashboard_lists_the_five_most_recent_day_use_reservations(): void
+    {
+        $admin = Admin::create([
+            'name' => '管理者',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $member = User::factory()->create([
+            'nickname' => '時間貸し会員',
+        ]);
+
+        foreach (range(1, 6) as $index) {
+            $reservation = DayUseReservation::create([
+                'reservation_code' => "DAY-DASHBOARD-{$index}",
+                'user_id' => $member->id,
+                'guest_name' => $member->nickname,
+                'use_date' => "2027-07-0{$index}",
+                'plan' => 'morning',
+                'status' => 'confirmed',
+                'payment_status' => $index === 6 ? 'paid' : 'unpaid',
+            ]);
+            $reservation->forceFill([
+                'created_at' => now()->subDays(6 - $index),
+            ])->save();
+        }
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->get('/admin/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('recentDayUseReservations', 5)
+                ->where('recentDayUseReservations.0.id', 'DAY-DASHBOARD-6')
+                ->where('recentDayUseReservations.0.memberName', '時間貸し会員')
+                ->where('recentDayUseReservations.0.useDate', '2027-07-06')
+                ->where('recentDayUseReservations.0.plan', 'morning')
+                ->where('recentDayUseReservations.0.status', 'confirmed')
+                ->where('recentDayUseReservations.0.payment', 'paid'));
+    }
+
     public function test_admin_creates_and_deletes_calendar_event_when_status_changes(): void
     {
         config()->set('services.google_calendar', [

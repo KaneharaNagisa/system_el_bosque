@@ -18,6 +18,14 @@ interface Reservation {
     status: string;
     payment: string;
 }
+interface DayUseReservation {
+    id: string;
+    memberName: string;
+    useDate: string;
+    plan: "morning" | "afternoon" | "full_day";
+    status: string;
+    payment: string;
+}
 interface Stats {
     totalMembers: number;
     newMembersThisMonth: number;
@@ -28,6 +36,7 @@ interface Stats {
 interface Props {
     stats: Stats;
     recentReservations: Reservation[];
+    recentDayUseReservations: DayUseReservation[];
     memberRegistrationPeriod: {
         from: string;
         to: string;
@@ -75,9 +84,62 @@ const statusBadge = (status: string) => {
     );
 };
 
+const dayUseStatusBadge = (status: string) => {
+    const labels: Record<string, { label: string; bg: string; text: string }> = {
+        confirmed: {
+            label: "確定",
+            bg: "bg-green-100",
+            text: "text-green-800",
+        },
+        cancelled: {
+            label: "キャンセル",
+            bg: "bg-red-100",
+            text: "text-red-800",
+        },
+        noshow: {
+            label: "ドタキャン",
+            bg: "bg-red-100",
+            text: "text-red-800",
+        },
+        paid: {
+            label: "支払済",
+            bg: "bg-blue-100",
+            text: "text-blue-800",
+        },
+        unpaid: {
+            label: "未払い",
+            bg: "bg-orange-100",
+            text: "text-orange-800",
+        },
+        refunded: {
+            label: "返金",
+            bg: "bg-gray-100",
+            text: "text-gray-800",
+        },
+    };
+    const item = labels[status] || {
+        label: status,
+        bg: "bg-gray-100",
+        text: "text-gray-800",
+    };
+
+    return (
+        <span className={`px-2 py-0.5 rounded text-xs ${item.bg} ${item.text}`}>
+            {item.label}
+        </span>
+    );
+};
+
+const dayUsePlanLabels: Record<DayUseReservation["plan"], string> = {
+    morning: "午前（9:00〜12:00）",
+    afternoon: "午後（13:00〜16:00）",
+    full_day: "1日（9:00〜16:00）",
+};
+
 export default function Dashboard({
     stats,
     recentReservations,
+    recentDayUseReservations,
     memberRegistrationPeriod,
     reservationStayPeriod,
 }: Props) {
@@ -307,6 +369,95 @@ export default function Dashboard({
                                             className="px-6 py-8 text-center text-sm text-gray-400"
                                         >
                                             予約データがありません
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {/* 直近の時間貸し予約 */}
+                <div className="bg-white rounded-xl border border-gray-200 mb-8">
+                    <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                        <h3 className="text-base text-gray-900">
+                            直近の時間貸し一覧
+                        </h3>
+                        <button
+                            onClick={() =>
+                                router.visit("/admin/day-use/reservations")
+                            }
+                            className="text-sm hover:opacity-80"
+                            style={{ color: "#0a2105" }}
+                        >
+                            すべて見る →
+                        </button>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full">
+                            <thead>
+                                <tr className="border-b border-gray-100 bg-gray-50">
+                                    <th className="text-left px-6 py-3 text-xs text-gray-500">
+                                        予約ID
+                                    </th>
+                                    <th className="text-left px-6 py-3 text-xs text-gray-500">
+                                        会員名
+                                    </th>
+                                    <th className="text-left px-6 py-3 text-xs text-gray-500">
+                                        利用日
+                                    </th>
+                                    <th className="text-left px-6 py-3 text-xs text-gray-500">
+                                        プラン
+                                    </th>
+                                    <th className="text-center px-6 py-3 text-xs text-gray-500">
+                                        予約状況
+                                    </th>
+                                    <th className="text-center px-6 py-3 text-xs text-gray-500">
+                                        支払状況
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {recentDayUseReservations.map((reservation) => (
+                                    <tr
+                                        key={reservation.id}
+                                        className="border-b border-gray-50 hover:bg-gray-50"
+                                    >
+                                        <td className="px-6 py-3 text-sm text-gray-600">
+                                            {reservation.id}
+                                        </td>
+                                        <td className="px-6 py-3 text-sm text-gray-900">
+                                            {reservation.memberName}
+                                        </td>
+                                        <td className="px-6 py-3 text-sm text-gray-600">
+                                            {reservation.useDate}
+                                        </td>
+                                        <td className="px-6 py-3 text-sm text-gray-600">
+                                            {
+                                                dayUsePlanLabels[
+                                                    reservation.plan
+                                                ]
+                                            }
+                                        </td>
+                                        <td className="px-6 py-3 text-center">
+                                            {dayUseStatusBadge(
+                                                reservation.status,
+                                            )}
+                                        </td>
+                                        <td className="px-6 py-3 text-center">
+                                            {dayUseStatusBadge(
+                                                reservation.payment,
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {recentDayUseReservations.length === 0 && (
+                                    <tr>
+                                        <td
+                                            colSpan={6}
+                                            className="px-6 py-8 text-center text-sm text-gray-400"
+                                        >
+                                            時間貸し予約データがありません
                                         </td>
                                     </tr>
                                 )}

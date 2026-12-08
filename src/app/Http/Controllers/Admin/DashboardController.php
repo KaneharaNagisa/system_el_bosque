@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DayUseReservation;
 use App\Models\Reservation;
 use App\Models\User;
 use Inertia\Inertia;
@@ -38,9 +39,24 @@ class DashboardController extends Controller
                 'payment'    => $r->billing?->status ?? 'unpaid',
             ]);
 
+        $recentDayUseReservations = DayUseReservation::with('user')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->take(5)
+            ->get()
+            ->map(fn($reservation) => [
+                'id' => $reservation->reservation_code,
+                'memberName' => $reservation->user?->nickname ?? '−',
+                'useDate' => $reservation->use_date->format('Y-m-d'),
+                'plan' => $reservation->plan,
+                'status' => $reservation->status,
+                'payment' => $reservation->payment_status,
+            ]);
+
         return Inertia::render('Admin/Dashboard', [
             'stats' => $stats,
             'recentReservations' => $recentReservations,
+            'recentDayUseReservations' => $recentDayUseReservations,
             'memberRegistrationPeriod' => [
                 'from' => $monthStart->toDateString(),
                 'to' => $monthEnd->toDateString(),
