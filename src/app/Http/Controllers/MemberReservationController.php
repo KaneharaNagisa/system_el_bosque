@@ -218,7 +218,7 @@ class MemberReservationController extends Controller
             }
             $reservation->update(['status' => 'confirmed', 'hold_expires_at' => null, 'hold_token' => null]);
             foreach ($cleaningDates as $date) {
-                Availability::markCleaning($date);
+                Availability::markCleaning($date, $reservation->check_out->isMonday());
             }
             try {
                 app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
@@ -266,30 +266,27 @@ class MemberReservationController extends Controller
      */
     private function cleaningDatesAfterCheckout(Carbon $checkout): array
     {
+        if ($checkout->isMonday()) {
+            return [$checkout->copy()->addDays(3)];
+        }
+
         $date = $checkout->copy()->addDay();
-        $holidays = Yasumi::create('Japan', $date->year, 'ja_JP');
 
         while (! $date->isSaturday() && ! $date->isSunday()) {
-            if ($date->isMonday() && $holidays->isHoliday($date)) {
+            if ($date->isMonday()) {
                 return [$date];
             }
 
             $date->addDay();
-            if ($date->year !== $holidays->getYear()) {
-                $holidays = Yasumi::create('Japan', $date->year, 'ja_JP');
-            }
         }
 
         $cleaningDates = [];
         while ($date->isSaturday() || $date->isSunday()) {
             $cleaningDates[] = $date->copy();
             $date->addDay();
-            if ($date->year !== $holidays->getYear()) {
-                $holidays = Yasumi::create('Japan', $date->year, 'ja_JP');
-            }
         }
 
-        if ($date->isMonday() && $holidays->isHoliday($date)) {
+        if ($date->isMonday()) {
             $cleaningDates[] = $date;
         }
 

@@ -390,7 +390,7 @@ class MemberPortalTest extends TestCase
 
         $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-24')->value('status'));
         $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-25')->value('status'));
-        $this->assertFalse(Availability::query()->whereDate('date', '2026-10-26')->exists());
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-26')->value('status'));
 
         $anotherUser = User::factory()->create(['status' => 'active']);
         $this->actingAs($anotherUser)->post('/reservations', [
@@ -425,6 +425,129 @@ class MemberPortalTest extends TestCase
         ])->assertRedirect('/reservation/complete')->assertSessionHasNoErrors();
 
         $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-12')->value('status'));
+    }
+
+    public function test_sunday_checkout_marks_the_following_non_holiday_monday_for_cleaning(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01'));
+        $user = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('createReservationEvent')->once());
+
+        $this->actingAs($user)->post('/reservations', [
+            'checkin' => '2026-12-26',
+            'checkout' => '2026-12-27',
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'no',
+            'experiences' => [],
+        ])->assertSessionHasNoErrors();
+
+        $reservation = Reservation::firstOrFail();
+        $this->actingAs($user)->patch("/reservations/{$reservation->id}/confirm", [
+            'hold_token' => $reservation->hold_token,
+        ])->assertRedirect('/reservation/complete')->assertSessionHasNoErrors();
+
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-12-28')->value('status'));
+        $this->assertFalse(Availability::query()->whereDate('date', '2027-01-02')->exists());
+    }
+
+    public function test_member_reservation_cannot_confirm_when_monday_cleaning_conflicts_with_another_reservation(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01'));
+        $user = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldNotReceive('createReservationEvent'));
+
+        $this->actingAs($user)->post('/reservations', [
+            'checkin' => '2026-12-26',
+            'checkout' => '2026-12-27',
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'no',
+            'experiences' => [],
+        ])->assertSessionHasNoErrors();
+
+        $reservation = Reservation::firstOrFail();
+        Reservation::create([
+            'reservation_code' => 'RSV-MONDAY',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => '2026-12-28',
+            'check_out' => '2026-12-29',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($user)->patch("/reservations/{$reservation->id}/confirm", [
+            'hold_token' => $reservation->hold_token,
+        ])->assertSessionHasErrors('reservation');
+
+        $this->assertSame('pending', $reservation->fresh()->status);
+        $this->assertFalse(Availability::query()->whereDate('date', '2026-12-28')->exists());
+    }
+
+    public function test_monday_checkout_marks_the_following_thursday_for_cleaning(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01'));
+        $user = User::factory()->create(['status' => 'active']);
+        Availability::create(['date' => '2026-12-31', 'status' => 'closed']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('createReservationEvent')->once());
+
+        $this->actingAs($user)->post('/reservations', [
+            'checkin' => '2026-12-27',
+            'checkout' => '2026-12-28',
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'no',
+            'experiences' => [],
+        ])->assertSessionHasNoErrors();
+
+        $reservation = Reservation::firstOrFail();
+        $this->actingAs($user)->patch("/reservations/{$reservation->id}/confirm", [
+            'hold_token' => $reservation->hold_token,
+        ])->assertRedirect('/reservation/complete')->assertSessionHasNoErrors();
+
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-12-31')->value('status'));
+        $this->assertFalse(Availability::query()->whereDate('date', '2027-01-02')->exists());
+        $this->assertFalse(Availability::query()->whereDate('date', '2027-01-03')->exists());
+        $this->assertFalse(Availability::query()->whereDate('date', '2027-01-04')->exists());
+    }
+
+    public function test_monday_checkout_cannot_confirm_when_thursday_cleaning_conflicts_with_another_reservation(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01'));
+        $user = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldNotReceive('createReservationEvent'));
+
+        $this->actingAs($user)->post('/reservations', [
+            'checkin' => '2026-12-27',
+            'checkout' => '2026-12-28',
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'no',
+            'experiences' => [],
+        ])->assertSessionHasNoErrors();
+
+        $reservation = Reservation::firstOrFail();
+        Reservation::create([
+            'reservation_code' => 'RSV-THURSDAY',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => '2026-12-31',
+            'check_out' => '2027-01-01',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($user)->patch("/reservations/{$reservation->id}/confirm", [
+            'hold_token' => $reservation->hold_token,
+        ])->assertSessionHasErrors('reservation');
+
+        $this->assertSame('pending', $reservation->fresh()->status);
+        $this->assertFalse(Availability::query()->whereDate('date', '2026-12-31')->exists());
     }
 
     public function test_member_reservation_allows_default_available_dates_without_availability_rows(): void

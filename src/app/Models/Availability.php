@@ -16,7 +16,7 @@ class Availability extends Model
         ];
     }
 
-    public static function markCleaning(Carbon $date): void
+    public static function markCleaning(Carbon $date, bool $includeClosed = false): void
     {
         $availability = static::query()
             ->whereDate('date', $date->toDateString())
@@ -31,7 +31,7 @@ class Availability extends Model
             return;
         }
 
-        if ($availability->status === 'available') {
+        if ($availability->status === 'available' || ($includeClosed && $availability->status === 'closed')) {
             $availability->update(['status' => 'cleaning']);
         }
     }
