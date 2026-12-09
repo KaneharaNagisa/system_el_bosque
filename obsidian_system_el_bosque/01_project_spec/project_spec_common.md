@@ -12,6 +12,7 @@
 - フロントエンド: React、Inertia.js
 - バックエンド: Laravel
 - DB / 環境: Docker (コンテナ名: system_el_bosque)
+- Dockerのアプリ・スケジューラーは`www-data`で実行し、Laravelコマンドもrootで実行しない。`storage/logs`は`www-data`が所有し、他ユーザーからアクセスできない権限にする。
 
 ## 絶対に崩してはいけない重要仕様
 

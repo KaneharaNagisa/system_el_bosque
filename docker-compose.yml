@@ -4,6 +4,7 @@ services:
       context: ./docker/php
       dockerfile: Dockerfile
     container_name: system_el_bosque
+    user: www-data
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
@@ -20,6 +21,7 @@ services:
       context: ./docker/php
       dockerfile: Dockerfile
     container_name: scheduler_el_bosque
+    user: www-data
     restart: unless-stopped
     working_dir: /var/www/html
     command: php artisan schedule:work
