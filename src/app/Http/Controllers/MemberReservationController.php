@@ -39,12 +39,6 @@ class MemberReservationController extends Controller
         $nights = (int) $checkin->diffInDays($checkout);
         $pricingSetting = PricingSetting::current();
 
-        $samePendingReservation = $this->samePendingReservation($request, $validated);
-
-        if ($samePendingReservation && ! $this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
-            return $this->redirectToComplete($samePendingReservation, $pricingSetting, 0);
-        }
-
         $availabilityByDate = Availability::query()
             ->whereDate('date', '>=', $checkin)
             ->whereDate('date', '<', $checkout)
@@ -98,25 +92,22 @@ class MemberReservationController extends Controller
         ];
         $amount = array_sum($breakdown);
 
-        if ($this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
-            throw ValidationException::withMessages([
-                'checkin' => '選択された日程は現在予約できません。空き状況を再確認してください。',
-            ]);
-        }
-
-        $created = false;
-        $reservation = DB::transaction(function () use ($request, $validated, $amount, $breakdown, &$created) {
+        $reservation = DB::transaction(function () use ($request, $validated, $amount, $breakdown) {
+            Reservation::lockBooking();
             Availability::query()->lockForUpdate()->get();
             DayUseReservation::query()->lockForUpdate()->get();
             Reservation::query()->lockForUpdate()->get();
 
-            $samePendingReservation = $this->samePendingReservation($request, $validated);
+            $samePendingReservation = Reservation::query()
+                ->where('status', 'pending')
+                ->whereNotNull('hold_expires_at')
+                ->where('hold_expires_at', '>', now())
+                ->where('user_id', $request->user()->id)
+                ->whereDate('check_in', $validated['checkin'])
+                ->whereDate('check_out', $validated['checkout'])
+                ->first();
             $checkin = Carbon::parse($validated['checkin']);
             $checkout = Carbon::parse($validated['checkout']);
-
-            if ($samePendingReservation && ! $this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
-                return $samePendingReservation;
-            }
 
             if ($this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
                 throw ValidationException::withMessages([
@@ -124,8 +115,18 @@ class MemberReservationController extends Controller
                 ]);
             }
 
-            $reservation = Reservation::create([
-                'reservation_code' => 'RSV-'.Str::upper(Str::random(8)),
+            $availabilityByDate = Availability::query()
+                ->whereDate('date', '>=', $checkin)
+                ->whereDate('date', '<', $checkout)
+                ->get()
+                ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
+            if (! $this->hasAvailableNights($checkin, $checkout, $availabilityByDate)) {
+                throw ValidationException::withMessages([
+                    'checkin' => '選択された日程は現在予約できません。空き状況を再確認してください。',
+                ]);
+            }
+
+            $values = [
                 'user_id' => $request->user()->id,
                 'check_in' => $validated['checkin'],
                 'check_out' => $validated['checkout'],
@@ -135,48 +136,89 @@ class MemberReservationController extends Controller
                 'support_fee' => $validated['supportPlan'] === 'yes',
                 'experiences' => $validated['experiences'] ?? [],
                 'status' => 'pending',
+                'hold_token' => (string) Str::uuid(),
                 'note' => $validated['message'] ?? null,
-            ]);
+            ];
+            if ($samePendingReservation) {
+                $samePendingReservation->update($values);
+                $reservation = $samePendingReservation;
+            } else {
+                $reservation = Reservation::create($values + [
+                    'reservation_code' => 'RSV-'.Str::upper(Str::random(8)),
+                    'hold_expires_at' => now()->addMinutes(30),
+                ]);
+            }
 
-            Billing::create([
-                'billing_code' => 'BIL-'.Str::upper(Str::random(8)),
-                'reservation_id' => $reservation->id,
+            Billing::updateOrCreate(['reservation_id' => $reservation->id], [
+                'billing_code' => $reservation->billing?->billing_code ?? 'BIL-'.Str::upper(Str::random(8)),
                 'amount' => $amount,
                 'breakdown' => $breakdown,
                 'status' => 'unpaid',
                 'due_date' => now()->addDays(7)->toDateString(),
             ]);
 
-            $created = true;
-
             return $reservation;
         });
 
-        if ($created) {
-            try {
-                app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
-            } catch (Throwable $exception) {
-                report($exception);
-            }
-        }
-
-        return $this->redirectToComplete($reservation, $pricingSetting, $amount);
+        return redirect('/reservation/confirm')
+            ->with('reservationHoldId', $reservation->id)
+            ->with('reservationHoldToken', $reservation->hold_token)
+            ->with('reservationHoldExpiresAt', $reservation->hold_expires_at->toIso8601String());
     }
 
     public function cancel(Request $request, Reservation $reservation): RedirectResponse
     {
         abort_unless($reservation->user_id === $request->user()->id, 403);
 
-        if ($reservation->status === 'cancelled') {
+        $cancelled = DB::transaction(function () use ($reservation) {
+            Reservation::lockBooking();
+            $reservation->refresh();
+            if ($reservation->status === 'cancelled') {
+                return false;
+            }
+            abort_unless(today()->diffInDays($reservation->check_in, false) >= 7, 422, 'キャンセル期限を過ぎています。');
+            app(GoogleCalendarSyncService::class)->deleteReservationEvent($reservation);
+            $reservation->update(['status' => 'cancelled', 'hold_expires_at' => null, 'hold_token' => null]);
+            return true;
+        });
+
+        if (! $cancelled) {
             return back();
         }
 
-        abort_unless(today()->diffInDays($reservation->check_in, false) >= 7, 422, 'キャンセル期限を過ぎています。');
-
-        app(GoogleCalendarSyncService::class)->deleteReservationEvent($reservation);
-        $reservation->update(['status' => 'cancelled']);
-
         return back()->with('message', '予約をキャンセルしました。');
+    }
+
+    public function confirm(Request $request, Reservation $reservation): RedirectResponse
+    {
+        abort_unless($reservation->user_id === $request->user()->id, 403);
+        $validated = $request->validate(['hold_token' => ['required', 'uuid']]);
+
+        DB::transaction(function () use ($reservation, $validated) {
+            Reservation::lockBooking();
+            $reservation->refresh();
+            $availabilityByDate = Availability::query()
+                ->whereDate('date', '>=', $reservation->check_in)
+                ->whereDate('date', '<', $reservation->check_out)
+                ->get()
+                ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
+            if ($reservation->status !== 'pending' || ! $reservation->hold_expires_at || $reservation->hold_expires_at->lte(now())
+                || $reservation->hold_token !== $validated['hold_token']
+                || ! $this->hasAvailableNights($reservation->check_in, $reservation->check_out, $availabilityByDate)
+                || $this->hasConflictingReservation($reservation->check_in, $reservation->check_out, $reservation)) {
+                throw ValidationException::withMessages([
+                    'reservation' => '保留期限が切れたか、予約できない日程です。日程選択からやり直してください。',
+                ]);
+            }
+            $reservation->update(['status' => 'confirmed', 'hold_expires_at' => null, 'hold_token' => null]);
+            try {
+                app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
+
+        return $this->redirectToComplete($reservation, PricingSetting::current(), 0);
     }
 
     private function isExperienceAvailableOn(Experience $experience, Carbon $date): bool
@@ -194,20 +236,10 @@ class MemberReservationController extends Controller
             : $monthDay >= $periodStart || $monthDay <= $periodEnd;
     }
 
-    private function samePendingReservation(Request $request, array $validated): ?Reservation
-    {
-        return Reservation::with('billing')
-            ->where('status', 'pending')
-            ->where('user_id', $request->user()->id)
-            ->whereDate('check_in', $validated['checkin'])
-            ->whereDate('check_out', $validated['checkout'])
-            ->first();
-    }
-
     private function hasConflictingReservation(Carbon $checkin, Carbon $checkout, ?Reservation $allowedReservation = null): bool
     {
         $hasLodgingConflict = Reservation::query()
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->blocking()
             ->when($allowedReservation, fn ($query) => $query->whereKeyNot($allowedReservation->id))
             ->whereDate('check_in', '<', $checkout)
             ->whereDate('check_out', '>', $checkin)
@@ -233,7 +265,7 @@ class MemberReservationController extends Controller
                 continue;
             }
 
-            if ($date->isPast() || $date->month < 3 || $date->month > 12 || in_array($date->dayOfWeek, [2, 3, 4], true)) {
+            if ($date->lt(today()) || $date->month < 3 || $date->month > 12 || in_array($date->dayOfWeek, [2, 3, 4], true)) {
                 return false;
             }
         }

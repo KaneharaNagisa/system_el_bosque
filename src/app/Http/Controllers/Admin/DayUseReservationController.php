@@ -54,7 +54,7 @@ class DayUseReservationController extends Controller
                 $availability->date->toDateString() => $availability->status,
             ]);
         $bookedDates = Reservation::query()
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->blocking()
             ->get()
             ->flatMap(fn (Reservation $reservation) => collect(range(
                 0,
@@ -84,6 +84,7 @@ class DayUseReservationController extends Controller
         $validated = $this->validateReservation($request);
 
         $reservation = DB::transaction(function () use ($validated) {
+            Reservation::lockBooking();
             $this->assertAvailable(
                 $validated['use_date'],
                 $validated['plan'],
@@ -119,6 +120,7 @@ class DayUseReservationController extends Controller
         $previousEventId = $reservation->google_calendar_event_id;
 
         DB::transaction(function () use ($validated, $reservation) {
+            Reservation::lockBooking();
             $this->assertAvailable(
                 $validated['use_date'],
                 $validated['plan'],
@@ -153,16 +155,18 @@ class DayUseReservationController extends Controller
         ]);
 
         $reservation = DayUseReservation::findOrFail($id);
-        if ($validated['status'] !== 'cancelled') {
-            $this->assertAvailable(
-                $reservation->use_date->toDateString(),
-                $reservation->plan,
-                $validated['status'],
-                $reservation->id,
-            );
-        }
-
-        $reservation->update(['status' => $validated['status']]);
+        DB::transaction(function () use ($validated, $reservation) {
+            Reservation::lockBooking();
+            if ($validated['status'] !== 'cancelled') {
+                $this->assertAvailable(
+                    $reservation->use_date->toDateString(),
+                    $reservation->plan,
+                    $validated['status'],
+                    $reservation->id,
+                );
+            }
+            $reservation->update(['status' => $validated['status']]);
+        });
 
         try {
             if ($validated['status'] === 'cancelled') {
@@ -285,7 +289,7 @@ class DayUseReservationController extends Controller
         }
 
         $hasLodgingReservation = Reservation::query()
-            ->where('status', 'confirmed')
+            ->blocking()
             ->whereDate('check_in', '<=', $useDate)
             ->whereDate('check_out', '>', $useDate)
             ->exists();

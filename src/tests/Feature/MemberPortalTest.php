@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\RegistrationConfirmationMail;
 use App\Models\Availability;
+use App\Models\Admin;
 use App\Models\Billing;
 use App\Models\DayUseReservation;
 use App\Models\DayUseSetting;
@@ -314,9 +315,10 @@ class MemberPortalTest extends TestCase
 
     public function test_member_reservation_creates_pending_reservation_and_server_calculated_billing(): void
     {
+        $this->travelTo(Carbon::parse('2026-10-01'));
         $user = User::factory()->create(['status' => 'active']);
-        $checkin = now()->next('Monday')->addWeek()->toDateString();
-        $checkout = now()->next('Monday')->addWeek()->addDays(2)->toDateString();
+        $checkin = '2026-10-23';
+        $checkout = '2026-10-25';
         Availability::create(['date' => $checkin, 'status' => 'available']);
         Availability::create(['date' => now()->parse($checkin)->addDay()->toDateString(), 'status' => 'available']);
         Experience::create([
@@ -345,27 +347,32 @@ class MemberPortalTest extends TestCase
             'message' => '',
             'grandTotal' => 1,
             'breakdown' => ['fake' => 1],
-        ])->assertRedirect('/reservation/complete')
+        ])->assertRedirect('/reservation/confirm')
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('reservationCode')
-            ->assertSessionHas('reservationComplete');
+            ->assertSessionHas('reservationHoldId');
 
         $reservation = Reservation::firstOrFail();
         $billing = Billing::firstOrFail();
 
         $this->assertSame($user->id, $reservation->user_id);
-        $this->assertSame('confirmed', $reservation->status);
+        $this->assertSame('pending', $reservation->status);
         $this->assertSame($reservation->id, $billing->reservation_id);
         $this->assertSame(71000, $billing->amount);
         $this->assertSame(10000, $billing->breakdown['deposit']);
+        $this->actingAs($user)->patch("/reservations/{$reservation->id}/confirm", ['hold_token' => $reservation->hold_token])
+            ->assertRedirect('/reservation/complete')
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('reservationComplete.bookingRef', $reservation->reservation_code);
+        $this->assertSame('confirmed', $reservation->fresh()->status);
     }
 
     public function test_member_reservation_allows_default_available_dates_without_availability_rows(): void
     {
+        $this->travelTo(Carbon::parse('2026-10-01'));
         $user = User::factory()->create(['status' => 'active']);
 
         $this->mock(GoogleCalendarSyncService::class, function ($mock) {
-            $mock->shouldReceive('createReservationEvent')->once();
+            $mock->shouldNotReceive('createReservationEvent');
         });
 
         $this->actingAs($user)->post('/reservations', [
@@ -379,10 +386,9 @@ class MemberPortalTest extends TestCase
             'message' => '',
             'grandTotal' => 44000,
             'breakdown' => ['fake' => 1],
-        ])->assertRedirect('/reservation/complete')
+        ])->assertRedirect('/reservation/confirm')
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('reservationCode')
-            ->assertSessionHas('reservationComplete.grandTotal', 44000);
+            ->assertSessionHas('reservationHoldId');
 
         $this->assertDatabaseHas('reservations', [
             'user_id' => $user->id,
@@ -392,8 +398,9 @@ class MemberPortalTest extends TestCase
         ]);
     }
 
-    public function test_member_reservation_returns_existing_pending_reservation_for_same_dates(): void
+    public function test_existing_pending_reservation_blocks_new_hold_for_same_dates(): void
     {
+        $this->travelTo(Carbon::parse('2026-10-01'));
         $user = User::factory()->create(['status' => 'active']);
         Availability::create(['date' => '2026-10-09', 'status' => 'booked']);
 
@@ -433,18 +440,109 @@ class MemberPortalTest extends TestCase
             'message' => '',
             'grandTotal' => 44000,
             'breakdown' => ['fake' => 1],
-        ])->assertRedirect('/reservation/complete')
-            ->assertSessionHasNoErrors()
-            ->assertSessionHas('reservationCode', 'RSV-TEST0001')
-            ->assertSessionHas('reservationComplete.bookingRef', 'RSV-TEST0001')
-            ->assertSessionHas('reservationComplete.grandTotal', 44000);
+        ])->assertSessionHasErrors('checkin');
 
         $this->assertSame(1, Reservation::count());
         $this->assertSame(1, Billing::count());
     }
 
+    public function test_temporary_hold_expires_after_thirty_minutes_and_cannot_be_confirmed(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 08:00:00', 'Asia/Tokyo'));
+        $user = User::factory()->create(['status' => 'active']);
+        $other = User::factory()->create(['status' => 'active']);
+        $payload = [
+            'checkin' => '2026-10-23', 'checkout' => '2026-10-24', 'guests' => 2,
+            'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ];
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldNotReceive('createReservationEvent'));
+
+        $this->actingAs($user)->post('/reservations', $payload)
+            ->assertRedirect('/reservation/confirm')->assertSessionHasNoErrors();
+        $hold = Reservation::firstOrFail();
+        $this->assertTrue($hold->hold_expires_at->equalTo(now()->addMinutes(30)));
+        $this->actingAs($other)->post('/reservations', $payload)->assertSessionHasErrors('checkin');
+        $this->actingAs($other)->patch("/reservations/{$hold->id}/confirm")->assertForbidden();
+
+        $this->travel(30)->minutes();
+        $this->actingAs($user)->patch("/reservations/{$hold->id}/confirm", ['hold_token' => $hold->hold_token])->assertSessionHasErrors('reservation');
+        $this->actingAs($other)->post('/reservations', $payload)
+            ->assertRedirect('/reservation/confirm')->assertSessionHasNoErrors();
+        Reservation::expireHolds();
+        $this->assertSame('cancelled', $hold->fresh()->status);
+    }
+
+    public function test_admin_and_public_dayuse_cannot_book_a_temporary_lodging_hold(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 01:00:00', 'UTC'));
+        config()->set('app.dayuse_enabled', true);
+        $member = User::factory()->create(['status' => 'active']);
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $this->actingAs($member)->post('/reservations', [
+            'checkin' => '2026-10-23', 'checkout' => '2026-10-24', 'guests' => 2,
+            'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ])->assertSessionHasNoErrors();
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id, 'check_in' => '2026-10-23', 'check_out' => '2026-10-24',
+            'guests' => 2, 'has_pet' => 'none', 'support_fee' => false, 'experiences' => [],
+            'status' => 'confirmed', 'payment' => 'unpaid', 'pet_fee' => 0,
+            'support_fee_amount' => 0, 'transfer_surcharge' => 0, 'experiences_total' => 0, 'deposit' => 10000,
+        ])->assertSessionHasErrors('check_in');
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/day-use/reservations', [
+            'member_db_id' => $member->id, 'use_date' => '2026-10-23', 'plan' => 'morning',
+            'status' => 'confirmed',
+        ])->assertSessionHasErrors('use_date');
+        $this->actingAs($member, 'dayuse')->post('/dayuse/reservations', [
+            'plan' => 'afternoon', 'termsAccepted' => true,
+        ])->assertSessionHasErrors('plan');
+    }
+
+    public function test_revising_a_hold_invalidates_the_previous_confirmation_screen_without_extending_expiry(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 01:00:00', 'UTC'));
+        $user = User::factory()->create(['status' => 'active']);
+        $payload = [
+            'checkin' => '2026-10-23', 'checkout' => '2026-10-24', 'guests' => 2,
+            'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ];
+        $this->actingAs($user)->post('/reservations', $payload)->assertSessionHasNoErrors();
+        $hold = Reservation::firstOrFail();
+        $oldToken = $hold->hold_token;
+        $expiresAt = $hold->hold_expires_at->copy();
+        $this->travel(10)->minutes();
+        $this->actingAs($user)->post('/reservations', array_merge($payload, ['guests' => 3]))->assertSessionHasNoErrors();
+        $this->assertSame(1, Reservation::count());
+        $this->assertTrue($hold->fresh()->hold_expires_at->equalTo($expiresAt));
+        $this->actingAs($user)->patch("/reservations/{$hold->id}/confirm", ['hold_token' => $oldToken])
+            ->assertSessionHasErrors('reservation');
+        $this->assertSame('pending', $hold->fresh()->status);
+    }
+
+    public function test_admin_pending_reservation_has_no_expiry(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 08:00:00', 'Asia/Tokyo'));
+        $user = User::factory()->create(['status' => 'active']);
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $this->actingAs($user)->post('/reservations', [
+            'checkin' => '2026-10-23', 'checkout' => '2026-10-24', 'guests' => 2,
+            'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ])->assertSessionHasNoErrors();
+        $hold = Reservation::firstOrFail();
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('deleteReservationEvent')->once());
+        $this->withSession(['admin_user' => $admin->id])
+            ->patch("/admin/reservations/{$hold->id}", ['status' => 'pending'])
+            ->assertSessionHasNoErrors();
+        $this->travel(31)->minutes();
+        Reservation::expireHolds();
+        $this->assertSame('pending', $hold->fresh()->status);
+        $this->assertNull($hold->fresh()->hold_expires_at);
+        $this->assertTrue(Reservation::blocking()->whereKey($hold->id)->exists());
+    }
+
     public function test_reservation_page_marks_existing_member_reservations_as_booked(): void
     {
+        $this->travelTo(Carbon::parse('2026-10-01'));
         $user = User::factory()->create(['status' => 'active']);
         Availability::create(['date' => '2026-10-09', 'status' => 'available']);
         Reservation::create([

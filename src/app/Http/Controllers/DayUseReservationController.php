@@ -47,6 +47,7 @@ class DayUseReservationController extends Controller
         }
 
         $reservation = DB::transaction(function () use ($request, $validated, $useDate) {
+            Reservation::lockBooking();
             DayUseReservation::query()->lockForUpdate()->get();
             Reservation::query()->lockForUpdate()->get();
 
@@ -62,7 +63,7 @@ class DayUseReservationController extends Controller
             }
 
             $hasLodgingReservation = Reservation::query()
-                ->where('status', 'confirmed')
+                ->blocking()
                 ->whereDate('check_in', '<=', $useDate)
                 ->whereDate('check_out', '>', $useDate)
                 ->exists();

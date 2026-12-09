@@ -87,7 +87,7 @@ class GoogleCalendarSyncService
 
     public function createReservationEvent(Reservation $reservation): void
     {
-        if ($reservation->google_calendar_event_id || $reservation->status === 'cancelled') {
+        if ($reservation->google_calendar_event_id || in_array($reservation->status, ['pending', 'cancelled'], true)) {
             return;
         }
 

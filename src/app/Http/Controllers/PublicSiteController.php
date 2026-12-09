@@ -59,7 +59,7 @@ class PublicSiteController extends Controller
             'fixedPage' => $fixedPage,
             'pricingSetting' => $usesPricing ? PricingSetting::current()->toFrontend() : null,
             'dayUseIsLodgingBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && Reservation::query()
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->blocking()
                 ->whereDate('check_in', '<=', today())
                 ->whereDate('check_out', '>', today())
                 ->exists(),
@@ -273,7 +273,7 @@ class PublicSiteController extends Controller
             ]);
 
         Reservation::query()
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->blocking()
             ->whereDate('check_out', '>', today())
             ->get()
             ->each(function (Reservation $reservation) use ($availability) {

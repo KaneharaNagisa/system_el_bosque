@@ -97,10 +97,13 @@ export function ReservationConfirm() {
             checkout: string;
             nights: number;
             dayType: string;
+            reservationId: number;
+            holdToken: string;
+            holdExpiresAt: string;
         } | null;
     };
 
-    if (!state) {
+    if (!state?.reservationId || !state.holdToken || !state.holdExpiresAt) {
         return (
             <div
                 style={{
@@ -158,7 +161,7 @@ export function ReservationConfirm() {
         expTotal +
         deposit;
     const submitError =
-        errors.checkin ?? errors.checkout ?? errors.experiences ?? null;
+        errors.reservation ?? errors.checkin ?? errors.checkout ?? errors.experiences ?? null;
 
     const petLabel = (() => {
         if (form.pets === "none") return "なし";
@@ -216,38 +219,13 @@ export function ReservationConfirm() {
     const handleConfirm = () => {
         if (processing) return;
 
-        router.post(
-            "/reservations",
-            {
-                ...form,
-                checkin,
-                checkout,
-                grandTotal,
-                breakdown: Object.fromEntries(
-                    priceRows.map((row) => [row.label, row.amount]),
-                ),
-            },
+        router.patch(
+            `/reservations/${state.reservationId}/confirm`,
+            { hold_token: state.holdToken },
             {
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onSuccess: (page) => {
-                    const bookingRef = String(
-                        page.props.flash?.reservationCode ?? "",
-                    );
-                    navigate("/reservation/complete", {
-                        state: {
-                            form,
-                            checkin,
-                            checkout,
-                            nights,
-                            dayType,
-                            grandTotal,
-                            bookingRef,
-                        },
-                    });
-                    window.scrollTo(0, 0);
-                },
             },
         );
     };
@@ -756,6 +734,9 @@ export function ReservationConfirm() {
                             </div>
 
                             {/* Confirm button */}
+                            <p style={{ color: "#7a4020", fontSize: "0.82rem" }}>
+                                予約の保留期限：{new Date(state.holdExpiresAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}
+                            </p>
                             {submitError && (
                                 <p
                                     style={{

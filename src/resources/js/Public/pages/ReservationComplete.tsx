@@ -55,7 +55,7 @@ export function ReservationComplete() {
     const { flash = {} } = usePage().props as unknown as {
         flash?: { reservationComplete?: ReservationCompleteState };
     };
-    const state = navigationState ?? flash.reservationComplete ?? null;
+    const state = flash.reservationComplete ?? navigationState ?? null;
 
     if (!state) {
         return (

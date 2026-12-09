@@ -97,7 +97,7 @@ class ReservationController extends Controller
                 $a->date->format('Y-m-d') => $a->status,
             ]);
 
-        $bookedDates = Reservation::whereIn('status', ['pending', 'confirmed'])
+        $bookedDates = Reservation::blocking()
             ->get()
             ->flatMap(
                 fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))
@@ -172,12 +172,13 @@ class ReservationController extends Controller
         ]);
 
         $reservation = DB::transaction(function () use ($request) {
+            Reservation::lockBooking();
             Availability::query()->lockForUpdate()->get();
             DayUseReservation::query()->lockForUpdate()->get();
             Reservation::query()->lockForUpdate()->get();
 
             $hasOverlap = Reservation::query()
-                ->where('status', 'confirmed')
+                ->blocking()
                 ->whereDate('check_in', '<', $request->check_out)
                 ->whereDate('check_out', '>', $request->check_in)
                 ->exists();
@@ -242,7 +243,11 @@ class ReservationController extends Controller
             $billing->applyPaymentStatus('paid');
         }
 
-        app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+        DB::transaction(function () use ($reservation) {
+            Reservation::lockBooking();
+            $reservation->refresh();
+            app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+        });
 
         return back()->with('message', '予約を登録しました');
     }
@@ -255,27 +260,34 @@ class ReservationController extends Controller
 
         $reservation = Reservation::findOrFail($id);
 
-        if ($request->status !== 'cancelled') {
-            $hasDayUseOverlap = DayUseReservation::query()
-                ->whereIn('status', ['pending', 'confirmed'])
-                ->whereDate('use_date', '>=', $reservation->check_in)
-                ->whereDate('use_date', '<', $reservation->check_out)
-                ->exists();
-
-            if ($hasDayUseOverlap) {
-                throw ValidationException::withMessages([
-                    'status' => '選択した日程に時間貸し予約が入っているため、宿泊予約を有効にできません。',
-                ]);
+        DB::transaction(function () use ($request, $reservation) {
+            Reservation::lockBooking();
+            $reservation->refresh();
+            if (in_array($request->status, ['pending', 'confirmed'], true)) {
+                $hasOverlap = Reservation::query()
+                    ->blocking()
+                    ->whereKeyNot($reservation->id)
+                    ->whereDate('check_in', '<', $reservation->check_out)
+                    ->whereDate('check_out', '>', $reservation->check_in)
+                    ->exists();
+                $hasDayUseOverlap = DayUseReservation::query()
+                    ->whereIn('status', ['pending', 'confirmed'])
+                    ->whereDate('use_date', '>=', $reservation->check_in)
+                    ->whereDate('use_date', '<', $reservation->check_out)
+                    ->exists();
+                if ($hasOverlap || $hasDayUseOverlap) {
+                    throw ValidationException::withMessages([
+                        'status' => '選択した日程に予約が入っているため、宿泊予約を有効にできません。',
+                    ]);
+                }
             }
-        }
-
-        if ($request->status === 'cancelled') {
-            app(GoogleCalendarSyncService::class)->deleteReservationEvent($reservation);
-        } else {
-            app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
-        }
-
-        $reservation->update(['status' => $request->status]);
+            $reservation->update(['status' => $request->status, 'hold_expires_at' => null, 'hold_token' => null]);
+            if (in_array($request->status, ['cancelled', 'pending'], true)) {
+                app(GoogleCalendarSyncService::class)->deleteReservationEvent($reservation);
+            } else {
+                app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+            }
+        });
 
         return back()->with('message', '予約を更新しました');
     }

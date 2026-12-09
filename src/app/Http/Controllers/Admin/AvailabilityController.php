@@ -26,7 +26,7 @@ class AvailabilityController extends Controller
             ]);
 
         $bookedReservations = Reservation::with('user')
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->blocking()
             ->get()
             ->flatMap(
                 fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))

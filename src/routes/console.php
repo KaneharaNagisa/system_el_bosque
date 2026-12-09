@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\GoogleCalendarSyncService;
+use App\Models\Reservation;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -22,3 +23,5 @@ Schedule::command('calendar:sync-google')
     ->dailyAt('00:00')
     ->timezone(config('services.google_calendar.timezone'))
     ->withoutOverlapping();
+
+Schedule::call(fn () => Reservation::expireHolds())->everyMinute();

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { usePage } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import { Link, useSearchParams, useNavigate } from "../router";
 import {
     FaChevronRight,
@@ -126,6 +126,8 @@ export function ReservationDetail() {
             note: experience.notes || "",
         }));
     const [focusedField, setFocusedField] = useState("");
+    const [processing, setProcessing] = useState(false);
+    const [submitError, setSubmitError] = useState("");
 
     const nights = useMemo(
         () => calcNights(checkin, checkout),
@@ -179,10 +181,24 @@ export function ReservationDetail() {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        navigate("/reservation/confirm", {
-            state: { form, checkin, checkout, nights, dayType },
+        if (processing) return;
+        setSubmitError("");
+        router.post("/reservations", { ...form, checkin, checkout }, {
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+            onError: (errors) => setSubmitError(Object.values(errors)[0] ?? "予約を保留できませんでした。"),
+            onSuccess: (page) => {
+                const flash = page.props.flash as { reservationHoldId?: number; reservationHoldToken?: string; reservationHoldExpiresAt?: string } | undefined;
+                if (!flash?.reservationHoldId || !flash.reservationHoldToken || !flash.reservationHoldExpiresAt) {
+                    setSubmitError("予約を保留できませんでした。日程を再確認してください。");
+                    return;
+                }
+                navigate("/reservation/confirm", {
+                    state: { form, checkin, checkout, nights, dayType, reservationId: flash.reservationHoldId, holdToken: flash.reservationHoldToken, holdExpiresAt: flash.reservationHoldExpiresAt },
+                });
+                window.scrollTo(0, 0);
+            },
         });
-        window.scrollTo(0, 0);
     };
 
     const sectionDivider = (
@@ -320,6 +336,7 @@ export function ReservationDetail() {
                     >
                         {/* Main Form Column */}
                         <form onSubmit={handleSubmit}>
+                            {submitError && <p role="alert" style={{ color: "#a03020" }}>{submitError}</p>}
                             <div
                                 style={{
                                     backgroundColor: "#faf5e8",
@@ -907,7 +924,7 @@ export function ReservationDetail() {
 
                                 <button
                                     type="submit"
-                                    disabled={!form.agreement}
+                                    disabled={processing || !form.agreement}
                                     style={{
                                         width: "100%",
                                         backgroundColor: form.agreement
