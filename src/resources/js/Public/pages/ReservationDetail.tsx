@@ -187,17 +187,7 @@ export function ReservationDetail() {
             onStart: () => setProcessing(true),
             onFinish: () => setProcessing(false),
             onError: (errors) => setSubmitError(Object.values(errors)[0] ?? "予約を保留できませんでした。"),
-            onSuccess: (page) => {
-                const flash = page.props.flash as { reservationHoldId?: number; reservationHoldToken?: string; reservationHoldExpiresAt?: string } | undefined;
-                if (!flash?.reservationHoldId || !flash.reservationHoldToken || !flash.reservationHoldExpiresAt) {
-                    setSubmitError("予約を保留できませんでした。日程を再確認してください。");
-                    return;
-                }
-                navigate("/reservation/confirm", {
-                    state: { form, checkin, checkout, nights, dayType, reservationId: flash.reservationHoldId, holdToken: flash.reservationHoldToken, holdExpiresAt: flash.reservationHoldExpiresAt },
-                });
-                window.scrollTo(0, 0);
-            },
+            onSuccess: () => window.scrollTo(0, 0),
         });
     };
 

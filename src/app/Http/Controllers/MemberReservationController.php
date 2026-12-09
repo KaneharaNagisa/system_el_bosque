@@ -9,6 +9,7 @@ use App\Models\Experience;
 use App\Models\PricingSetting;
 use App\Models\Reservation;
 use App\Services\GoogleCalendarSyncService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -161,10 +162,8 @@ class MemberReservationController extends Controller
             return $reservation;
         });
 
-        return redirect('/reservation/confirm')
-            ->with('reservationHoldId', $reservation->id)
-            ->with('reservationHoldToken', $reservation->hold_token)
-            ->with('reservationHoldExpiresAt', $reservation->hold_expires_at->toIso8601String());
+        return redirect('/reservation/confirm?reservation='.$reservation->id)
+            ->with('reservationHoldId', $reservation->id);
     }
 
     public function cancel(Request $request, Reservation $reservation): RedirectResponse
@@ -189,6 +188,33 @@ class MemberReservationController extends Controller
         }
 
         return back()->with('message', '予約をキャンセルしました。');
+    }
+
+    public function confirmation(Request $request, Reservation $reservation): JsonResponse
+    {
+        abort_unless($reservation->user_id === $request->user()->id
+            && $reservation->status === 'pending'
+            && $reservation->hold_expires_at
+            && $reservation->hold_expires_at->isFuture()
+            && $reservation->hold_token, 404);
+
+        return response()->json([
+            'form' => [
+                'guests' => (string) $reservation->guests,
+                'pets' => $reservation->has_pet,
+                'petDetail' => $reservation->pet_breed ?? '',
+                'petDetail2' => '',
+                'supportPlan' => $reservation->support_fee ? 'yes' : 'no',
+                'experiences' => $reservation->experiences ?? [],
+                'message' => $reservation->note ?? '',
+            ],
+            'checkin' => $reservation->check_in->toDateString(),
+            'checkout' => $reservation->check_out->toDateString(),
+            'nights' => (int) $reservation->check_in->diffInDays($reservation->check_out),
+            'reservationId' => $reservation->id,
+            'holdToken' => $reservation->hold_token,
+            'holdExpiresAt' => $reservation->hold_expires_at->toIso8601String(),
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function confirm(Request $request, Reservation $reservation): RedirectResponse

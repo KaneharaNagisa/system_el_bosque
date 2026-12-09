@@ -1,5 +1,5 @@
 import { usePage } from "@inertiajs/react";
-import { useLocation, Link } from "../router";
+import { Link } from "../router";
 import {
     FaCheckCircle,
     FaCalendarAlt,
@@ -49,13 +49,10 @@ type ReservationCompleteState = {
 
 export function ReservationComplete() {
     const { user } = useAuth();
-    const { state: navigationState } = useLocation() as {
-        state: ReservationCompleteState | null;
-    };
     const { flash = {} } = usePage().props as unknown as {
         flash?: { reservationComplete?: ReservationCompleteState };
     };
-    const state = flash.reservationComplete ?? navigationState ?? null;
+    const state = flash.reservationComplete ?? null;
 
     if (!state) {
         return (

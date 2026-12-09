@@ -61,8 +61,6 @@ class HandleInertiaRequests extends Middleware
                 'warning' => fn () => $request->session()->get('warning'),
                 'reservationCode' => fn () => $request->session()->get('reservationCode'),
                 'reservationHoldId' => fn () => $request->session()->get('reservationHoldId'),
-                'reservationHoldToken' => fn () => $request->session()->get('reservationHoldToken'),
-                'reservationHoldExpiresAt' => fn () => $request->session()->get('reservationHoldExpiresAt'),
                 'reservationComplete' => fn () => $request->session()->get('reservationComplete'),
             ],
         ]);

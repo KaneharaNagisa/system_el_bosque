@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Availability;
 use App\Models\Reservation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -16,7 +18,8 @@ class AdminAvailabilityTest extends TestCase
 
     public function test_unauthenticated_inertia_admin_request_redirects_to_login(): void
     {
-        $this->withHeaders(['X-Inertia' => 'true'])
+        $version = app(HandleInertiaRequests::class)->version(Request::create('/admin/accounts'));
+        $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => $version])
             ->get('/admin/accounts')
             ->assertRedirect(route('admin.root'));
     }

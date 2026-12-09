@@ -42,6 +42,7 @@ class AuthController extends Controller
         ]);
 
         $request->session()->regenerate();
+        Inertia::clearHistory();
 
         return redirect()->route('admin.dashboard');
     }
@@ -49,7 +50,8 @@ class AuthController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         $request->session()->forget('admin_user');
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
+        Inertia::clearHistory();
 
         return redirect()->route('admin.root');
     }

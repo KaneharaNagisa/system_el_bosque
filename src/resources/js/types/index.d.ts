@@ -1,3 +1,5 @@
+import type { PageProps } from "@inertiajs/core";
+
 export interface AdminUser {
     id: number;
     name: string;
@@ -5,7 +7,7 @@ export interface AdminUser {
     role: "system_admin" | "facility_admin";
 }
 
-export interface SharedProps {
+export interface SharedProps extends PageProps {
     kpiEnabled: boolean;
     dayUseEnabled: boolean;
     auth: {

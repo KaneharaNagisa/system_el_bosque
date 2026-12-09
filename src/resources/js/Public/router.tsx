@@ -8,14 +8,7 @@ type LinkProps = Omit<ComponentProps<typeof InertiaLink>, "href"> & {
 
 type NavigateOptions = {
     replace?: boolean;
-    state?: unknown;
 };
-
-const NAVIGATION_STATE_KEY = "elbosque_navigation_state:";
-
-function navigationStateKey(url: string) {
-    return `${NAVIGATION_STATE_KEY}${new URL(url, window.location.origin).pathname}`;
-}
 
 export function Link({ to, children, ...props }: LinkProps) {
     return (
@@ -32,15 +25,6 @@ export function useNavigate() {
             return;
         }
 
-        if (options.state !== undefined) {
-            sessionStorage.setItem(
-                navigationStateKey(to),
-                JSON.stringify(options.state),
-            );
-        } else {
-            sessionStorage.removeItem(navigationStateKey(to));
-        }
-
         router.visit(to, { replace: options.replace });
     };
 }
@@ -48,13 +32,10 @@ export function useNavigate() {
 export function useLocation() {
     const { url } = usePage();
     const parsedUrl = new URL(url, window.location.origin);
-    const storedState = sessionStorage.getItem(navigationStateKey(url));
-
     return {
         pathname: parsedUrl.pathname,
         search: parsedUrl.search,
         hash: parsedUrl.hash,
-        state: storedState ? JSON.parse(storedState) : null,
     };
 }
 

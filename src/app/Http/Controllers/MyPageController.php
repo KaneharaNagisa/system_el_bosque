@@ -173,6 +173,7 @@ class MyPageController extends Controller
         Auth::guard('dayuse')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        Inertia::clearHistory();
 
         return redirect($request->routeIs('dayuse.*') ? '/dayuse' : '/');
     }

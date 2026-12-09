@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 class MemberAuthController extends Controller
 {
@@ -215,6 +216,7 @@ class MemberAuthController extends Controller
 
         Auth::guard($this->guardName($request))->login($user);
         $request->session()->regenerate();
+        Inertia::clearHistory();
         $request->session()->forget($this->pendingRegistrationKey($request));
 
         return $this->isDayUse($request)
@@ -246,6 +248,7 @@ class MemberAuthController extends Controller
         }
 
         $request->session()->regenerate();
+        Inertia::clearHistory();
         $guard->user()->forceFill(['last_login_at' => now()])->save();
 
         return redirect()->to($this->safeRedirect(
@@ -257,8 +260,9 @@ class MemberAuthController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         Auth::guard($this->guardName($request))->logout();
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
         $request->session()->regenerateToken();
+        Inertia::clearHistory();
 
         return redirect($this->isDayUse($request) ? '/dayuse' : '/');
     }

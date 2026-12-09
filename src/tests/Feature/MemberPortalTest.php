@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -347,7 +348,7 @@ class MemberPortalTest extends TestCase
             'message' => '',
             'grandTotal' => 1,
             'breakdown' => ['fake' => 1],
-        ])->assertRedirect('/reservation/confirm')
+        ])->assertRedirectContains('/reservation/confirm?reservation=')
             ->assertSessionHasNoErrors()
             ->assertSessionHas('reservationHoldId');
 
@@ -364,6 +365,45 @@ class MemberPortalTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertSessionHas('reservationComplete.bookingRef', $reservation->reservation_code);
         $this->assertSame('confirmed', $reservation->fresh()->status);
+    }
+
+    public function test_confirmation_details_are_only_available_for_the_owners_active_hold(): void
+    {
+        $owner = User::factory()->create(['status' => 'active']);
+        $other = User::factory()->create(['status' => 'active']);
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-TESTHOLD',
+            'user_id' => $owner->id,
+            'check_in' => today()->addWeek(),
+            'check_out' => today()->addWeek()->addDay(),
+            'guests' => 2,
+            'has_pet' => 'small2',
+            'pet_breed' => '柴犬 / プードル',
+            'support_fee' => true,
+            'experiences' => [],
+            'note' => '確認用',
+            'status' => 'pending',
+            'hold_expires_at' => now()->addMinutes(30),
+            'hold_token' => '550e8400-e29b-41d4-a716-446655440000',
+        ]);
+        $url = "/reservations/{$reservation->id}/confirmation";
+
+        $this->actingAs($owner)->getJson($url)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('reservationId', $reservation->id)
+            ->assertJsonPath('holdToken', $reservation->hold_token)
+            ->assertJsonPath('form.petDetail', '柴犬 / プードル')
+            ->assertJsonPath('form.message', '確認用');
+
+        $this->actingAs($other)->getJson($url)->assertNotFound();
+        $this->actingAs($owner);
+        $reservation->update(['hold_expires_at' => now()->subSecond()]);
+        $this->getJson($url)->assertNotFound();
+        $reservation->update(['hold_expires_at' => now()->addMinute(), 'status' => 'cancelled']);
+        $this->getJson($url)->assertNotFound();
+        $reservation->update(['status' => 'pending', 'hold_token' => null]);
+        $this->getJson($url)->assertNotFound();
     }
 
     public function test_confirmed_member_reservation_marks_the_following_weekend_for_cleaning(): void
@@ -570,7 +610,7 @@ class MemberPortalTest extends TestCase
             'message' => '',
             'grandTotal' => 44000,
             'breakdown' => ['fake' => 1],
-        ])->assertRedirect('/reservation/confirm')
+        ])->assertRedirectContains('/reservation/confirm?reservation=')
             ->assertSessionHasNoErrors()
             ->assertSessionHas('reservationHoldId');
 
@@ -642,7 +682,7 @@ class MemberPortalTest extends TestCase
         $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldNotReceive('createReservationEvent'));
 
         $this->actingAs($user)->post('/reservations', $payload)
-            ->assertRedirect('/reservation/confirm')->assertSessionHasNoErrors();
+            ->assertRedirectContains('/reservation/confirm?reservation=')->assertSessionHasNoErrors();
         $hold = Reservation::firstOrFail();
         $this->assertTrue($hold->hold_expires_at->equalTo(now()->addMinutes(30)));
         $this->actingAs($other)->post('/reservations', $payload)->assertSessionHasErrors('checkin');
@@ -651,7 +691,7 @@ class MemberPortalTest extends TestCase
         $this->travel(30)->minutes();
         $this->actingAs($user)->patch("/reservations/{$hold->id}/confirm", ['hold_token' => $hold->hold_token])->assertSessionHasErrors('reservation');
         $this->actingAs($other)->post('/reservations', $payload)
-            ->assertRedirect('/reservation/confirm')->assertSessionHasNoErrors();
+            ->assertRedirectContains('/reservation/confirm?reservation=')->assertSessionHasNoErrors();
         Reservation::expireHolds();
         $this->assertSame('cancelled', $hold->fresh()->status);
     }
@@ -688,7 +728,7 @@ class MemberPortalTest extends TestCase
 
         $this->travel(30)->minutes();
         $this->actingAs($other)->post('/reservations', $otherPayload)
-            ->assertRedirect('/reservation/confirm')->assertSessionHasNoErrors();
+            ->assertRedirectContains('/reservation/confirm?reservation=')->assertSessionHasNoErrors();
     }
 
     public function test_cleaning_conflict_is_rejected_before_a_hold_is_created(): void
@@ -1364,6 +1404,56 @@ class MemberPortalTest extends TestCase
                 ->component('Public/Page')
                 ->where('page', 'dayuse-terms')
                 ->where('fixedPage.title', '時間貸し利用規約'));
+    }
+
+    #[DataProvider('logoutEndpoints')]
+    public function test_logout_destroys_old_database_session_and_preserves_other_logins(
+        string $logoutUrl,
+        string $protectedUrl,
+        string $expectedRedirect,
+        string $loggedOutGuard,
+    ): void {
+        config(['session.driver' => 'database']);
+        app('session')->forgetDrivers();
+        app()->forgetInstance('session.store');
+
+        $user = User::factory()->create(['status' => 'active']);
+        $session = app('session.store');
+        app('auth')->forgetGuards();
+        $session->start();
+        app('auth')->guard('web')->login($user);
+        app('auth')->guard('dayuse')->login($user);
+        $session->put('admin_user', ['id' => 1]);
+        $oldId = $session->getId();
+        $session->save();
+        $this->assertDatabaseHas('sessions', ['id' => $oldId]);
+
+        app('auth')->forgetGuards();
+        $this->withCookie(config('session.cookie'), $oldId)->post($logoutUrl)->assertRedirect();
+        $this->assertDatabaseMissing('sessions', ['id' => $oldId]);
+        if ($loggedOutGuard !== 'web') {
+            $this->assertAuthenticatedAs($user, 'web');
+        }
+        if ($loggedOutGuard !== 'dayuse') {
+            $this->assertAuthenticatedAs($user, 'dayuse');
+        }
+        if ($loggedOutGuard !== 'admin') {
+            $this->assertSame(['id' => 1], session('admin_user'));
+        }
+
+        app('auth')->forgetGuards();
+        $this->withCookie(config('session.cookie'), $oldId)
+            ->get($protectedUrl)
+            ->assertRedirect($expectedRedirect);
+    }
+
+    public static function logoutEndpoints(): array
+    {
+        return [
+            'lodging' => ['/logout', '/mypage', '/login', 'web'],
+            'dayuse' => ['/dayuse/logout', '/dayuse/mypage', '/dayuse/login?redirect=%2Fdayuse%2Fmypage', 'dayuse'],
+            'admin' => ['/admin/logout', '/admin/accounts', '/admin', 'admin'],
+        ];
     }
 
     public function test_dayuse_logout_preserves_lodging_login_state(): void

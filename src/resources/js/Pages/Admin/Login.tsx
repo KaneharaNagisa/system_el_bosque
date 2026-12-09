@@ -20,6 +20,10 @@ export default function Login() {
         email: "",
         password: "",
     });
+    const submitError =
+        "submit" in errors && typeof errors.submit === "string"
+            ? errors.submit
+            : undefined;
 
     useEffect(() => {
         document.body.setAttribute("data-admin", "true");
@@ -229,7 +233,7 @@ export default function Login() {
                                 )}
                             </div>
 
-                            {errors.submit && (
+                            {submitError && (
                                 <div
                                     className="p-3 rounded-lg flex items-center gap-2"
                                     style={{
@@ -246,7 +250,7 @@ export default function Login() {
                                         className="text-sm"
                                         style={{ color: "#fca5a5" }}
                                     >
-                                        {errors.submit}
+                                        {submitError}
                                     </span>
                                 </div>
                             )}

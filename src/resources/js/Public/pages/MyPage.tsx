@@ -274,12 +274,12 @@ export function MyPage() {
             content: string;
             publish_date: string;
         }>;
-        reservations?: typeof mockReservations;
+        reservations?: Array<(typeof mockReservations)[number] & { dbId: number }>;
         reservationCount?: number;
         errors?: Record<string, string>;
         dayUseEnabled?: boolean;
     }>().props;
-    const databaseNews = news.map((item) => ({
+    const databaseNews: NewsItem[] = news.map((item) => ({
         id: String(item.id),
         title: item.title,
         content: item.content,

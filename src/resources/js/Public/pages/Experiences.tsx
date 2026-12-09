@@ -594,7 +594,7 @@ function ExperienceCard({ exp }: { exp: Experience }) {
 
 /* ── メインコンポーネント ── */
 export function Experiences() {
-    const { experiences: databaseExperiences = [], images = {} } = usePage()
+    const { experiences: databaseExperiences = [] } = usePage()
         .props as unknown as {
         experiences?: Array<{
             id: number;

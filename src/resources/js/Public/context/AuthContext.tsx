@@ -1,5 +1,5 @@
 import { router, usePage } from "@inertiajs/react";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 
 export interface UserProfile {
     nickname: string;
@@ -77,6 +77,12 @@ const defaultAuthContext: AuthContextType = {
 const AuthContext = createContext<AuthContextType>(defaultAuthContext);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+    useEffect(() => {
+        Object.keys(sessionStorage)
+            .filter((key) => key.startsWith("elbosque_navigation_state:"))
+            .forEach((key) => sessionStorage.removeItem(key));
+    }, []);
+
     const { auth, page } = usePage<{
         auth?: { user: UserProfile | null };
         page?: string;

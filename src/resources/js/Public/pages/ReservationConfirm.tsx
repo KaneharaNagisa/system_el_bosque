@@ -1,6 +1,7 @@
 import { router, usePage } from "@inertiajs/react";
-import { useState } from "react";
-import { useLocation, useNavigate, Link } from "../router";
+import axios from "axios";
+import { useEffect, useState } from "react";
+import { useSearchParams, useNavigate, Link } from "../router";
 import {
     FaChevronLeft,
     FaChevronRight,
@@ -54,8 +55,53 @@ const dividerStyle: React.CSSProperties = {
     margin: "1.25rem 0",
 };
 
+type ReservationConfirmationState = {
+    form: {
+        guests: string;
+        pets: string;
+        petDetail: string;
+        petDetail2: string;
+        supportPlan: string;
+        experiences: string[];
+        message: string;
+    };
+    checkin: string;
+    checkout: string;
+    nights: number;
+    reservationId: number;
+    holdToken: string;
+    holdExpiresAt: string;
+};
+
 export function ReservationConfirm() {
     const [processing, setProcessing] = useState(false);
+    const [state, setState] = useState<ReservationConfirmationState | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [searchParams] = useSearchParams();
+    const reservationId = searchParams.get("reservation") ?? "";
+    useEffect(() => {
+        const controller = new AbortController();
+        setState(null);
+        if (!/^\d+$/.test(reservationId)) {
+            setLoading(false);
+            return () => controller.abort();
+        }
+
+        setLoading(true);
+        axios.get<ReservationConfirmationState>(
+            `/reservations/${reservationId}/confirmation`,
+            { signal: controller.signal },
+        ).then((response) => setState(response.data))
+            .catch((error: unknown) => {
+                if (!controller.signal.aborted) {
+                    console.error("予約情報を確認できませんでした。", error);
+                }
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [reservationId]);
     const {
         experiences = [],
         pricingSetting,
@@ -81,27 +127,9 @@ export function ReservationConfirm() {
     ) as Record<string, { perPerson: boolean; amount: number }>;
     const { user } = useAuth();
     const navigate = useNavigate();
-    const { state } = useLocation() as {
-        state: {
-            form: {
-                guests: string;
-                pets: string;
-                petDetail: string;
-                petDetail2: string;
-                supportPlan: string;
-                experiences: string[];
-                message: string;
-                agreement: boolean;
-            };
-            checkin: string;
-            checkout: string;
-            nights: number;
-            dayType: string;
-            reservationId: number;
-            holdToken: string;
-            holdExpiresAt: string;
-        } | null;
-    };
+    if (loading) {
+        return <div style={{ padding: "8rem 1.5rem", textAlign: "center" }}>予約情報を確認しています。</div>;
+    }
 
     if (!state?.reservationId || !state.holdToken || !state.holdExpiresAt) {
         return (
