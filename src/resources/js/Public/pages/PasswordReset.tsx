@@ -196,11 +196,18 @@ export function PasswordReset() {
                             border: "1px solid rgba(180,140,80,0.15)",
                         }}
                     >
-                        <FaCheckCircle
-                            size={48}
-                            color="#256840"
-                            style={{ marginBottom: "1.25rem" }}
-                        />
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "center",
+                                marginBottom: "1.25rem",
+                            }}
+                        >
+                            <FaCheckCircle
+                                size={48}
+                                color="#256840"
+                            />
+                        </div>
                         <h2
                             style={{
                                 fontFamily: "'Noto Serif JP', serif",

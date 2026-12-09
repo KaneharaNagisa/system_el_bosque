@@ -520,11 +520,12 @@ export function Register() {
                                 textAlign: "center",
                             }}
                         >
-                            <FaEnvelopeOpenText
-                                size={48}
-                                color="#7a4a1e"
-                                style={{ marginBottom: "1.25rem" }}
-                            />
+                            <div style={{ display: "flex", justifyContent: "center", marginBottom: "1.25rem" }}>
+                                <FaEnvelopeOpenText
+                                    size={48}
+                                    color="#7a4a1e"
+                                />
+                            </div>
                             <h2
                                 style={{
                                     fontFamily: "'Noto Serif JP', serif",
@@ -1629,11 +1630,18 @@ export function Register() {
                                 textAlign: "center",
                             }}
                         >
-                            <FaCheckCircle
-                                size={56}
-                                color="#7a4a1e"
-                                style={{ marginBottom: "1.5rem" }}
-                            />
+                            <div
+                                style={{
+                                    display: "flex",
+                                    justifyContent: "center",
+                                    marginBottom: "1.5rem",
+                                }}
+                            >
+                                <FaCheckCircle
+                                    size={56}
+                                    color="#7a4a1e"
+                                />
+                            </div>
                             <h2
                                 style={{
                                     fontFamily: "'Noto Serif JP', serif",
