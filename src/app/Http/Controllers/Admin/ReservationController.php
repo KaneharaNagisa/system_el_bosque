@@ -219,23 +219,12 @@ class ReservationController extends Controller
                 ]);
             }
 
-            $checkoutNextDay = Carbon::parse($request->check_out)->addDay();
-            if ($request->status === 'confirmed') {
-                $hasCleaningDateConflict = Reservation::query()
-                    ->blocking()
-                    ->whereDate('check_in', '<=', $checkoutNextDay)
-                    ->whereDate('check_out', '>=', $checkoutNextDay)
-                    ->exists();
-                $hasDayUseCleaningConflict = DayUseReservation::query()
-                    ->where('status', 'confirmed')
-                    ->whereDate('use_date', $checkoutNextDay)
-                    ->exists();
-
-                if ($hasCleaningDateConflict || $hasDayUseCleaningConflict) {
-                    throw ValidationException::withMessages([
-                        'check_out' => 'チェックアウト翌日の清掃日に別の予約が入っているため、予約できません。',
-                    ]);
-                }
+            $checkout = Carbon::parse($request->check_out);
+            $cleaningDate = $this->cleaningDate($checkout);
+            if ($request->status === 'confirmed' && $this->hasCleaningDateConflict($cleaningDate)) {
+                throw ValidationException::withMessages([
+                    'check_out' => '清掃予定日に別の予約が入っているため、予約できません。',
+                ]);
             }
 
             $reservation = Reservation::create([
@@ -253,7 +242,7 @@ class ReservationController extends Controller
             ]);
 
             if ($request->status === 'confirmed') {
-                Availability::markCleaning($checkoutNextDay);
+                Availability::markCleaning($cleaningDate, $checkout->isMonday() || $checkout->isTuesday() || $checkout->isWednesday());
             }
 
             return $reservation;
@@ -331,6 +320,16 @@ class ReservationController extends Controller
                         'status' => '選択した日程に予約が入っているため、宿泊予約を有効にできません。',
                     ]);
                 }
+                $cleaningDate = $this->cleaningDate($reservation->check_out);
+                if ($this->hasCleaningDateConflict($cleaningDate, $reservation->id)) {
+                    throw ValidationException::withMessages([
+                        'status' => '清掃予定日に別の予約が入っているため、宿泊予約を有効にできません。',
+                    ]);
+                }
+                Availability::markCleaning(
+                    $cleaningDate,
+                    $reservation->check_out->isMonday() || $reservation->check_out->isTuesday() || $reservation->check_out->isWednesday(),
+                );
             }
             $reservation->update(['status' => $request->status, 'hold_expires_at' => null, 'hold_token' => null]);
             if (in_array($request->status, ['cancelled', 'pending'], true)) {
@@ -345,6 +344,29 @@ class ReservationController extends Controller
         });
 
         return back()->with('message', '予約を更新しました');
+    }
+
+    private function cleaningDate(Carbon $checkout): Carbon
+    {
+        return $checkout->copy()->addDays(
+            in_array($checkout->dayOfWeek, [Carbon::MONDAY, Carbon::TUESDAY, Carbon::WEDNESDAY], true)
+                ? Carbon::THURSDAY - $checkout->dayOfWeek
+                : 1,
+        );
+    }
+
+    private function hasCleaningDateConflict(Carbon $date, ?int $exceptId = null): bool
+    {
+        return Reservation::query()
+            ->blocking()
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
+            ->whereDate('check_in', '<=', $date)
+            ->whereDate('check_out', '>=', $date)
+            ->exists()
+            || DayUseReservation::query()
+                ->where('status', 'confirmed')
+                ->whereDate('use_date', $date)
+                ->exists();
     }
 
     public function updatePayment(Request $request, int $id): RedirectResponse

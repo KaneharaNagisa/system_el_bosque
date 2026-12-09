@@ -753,6 +753,7 @@ export default function Reservations({
         "confirmed" | "cancelled" | "noshow"
     >("confirmed");
     const [statusSaved, setStatusSaved] = useState(false);
+    const [statusError, setStatusError] = useState("");
     const [editAdjustment, setEditAdjustment] = useState<number>(0);
     const [editAdjustmentNote, setEditAdjustmentNote] = useState<string>("");
     const [editAdjustmentRuleId, setEditAdjustmentRuleId] =
@@ -871,6 +872,7 @@ export default function Reservations({
             (r.status as "confirmed" | "cancelled" | "noshow") || "confirmed",
         );
         setStatusSaved(false);
+        setStatusError("");
         setEditAdjustment(r.breakdown?.adjustment ?? 0);
         setEditAdjustmentNote(r.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(r.breakdown?.adjustmentRuleId ?? "");
@@ -940,12 +942,15 @@ export default function Reservations({
     // 予約状況更新
     const handleStatusSave = () => {
         if (!selectedRes) return;
+        setStatusError("");
+        setStatusSaved(false);
         router.patch(
             `/admin/reservations/${selectedRes.dbId}`,
             { status: editStatus },
             {
                 preserveState: true,
                 onSuccess: () => setStatusSaved(true),
+                onError: (errors) => setStatusError(Object.values(errors)[0] ?? "更新できませんでした。"),
             },
         );
     };
@@ -2300,6 +2305,7 @@ export default function Reservations({
                                                     onClick={() => {
                                                         setEditStatus(val);
                                                         setStatusSaved(false);
+                                                        setStatusError("");
                                                     }}
                                                     className={`flex-1 py-2 text-sm font-medium rounded-lg border-2 transition-all ${
                                                         editStatus === val
@@ -2312,6 +2318,11 @@ export default function Reservations({
                                                 </button>
                                             ))}
                                         </div>
+                                        {statusError && (
+                                            <p role="alert" className="text-sm text-red-700">
+                                                {statusError}
+                                            </p>
+                                        )}
                                         <button
                                             onClick={handleStatusSave}
                                             disabled={

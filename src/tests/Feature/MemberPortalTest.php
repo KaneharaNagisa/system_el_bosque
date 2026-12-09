@@ -892,6 +892,117 @@ class MemberPortalTest extends TestCase
         $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-25')->value('status'));
     }
 
+    #[DataProvider('adminWeekdayCheckouts')]
+    public function test_admin_new_reservation_marks_thursday_for_weekday_checkout(string $checkout): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        Availability::create(['date' => '2027-03-11', 'status' => 'closed']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('createReservationEvent')->once());
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id, 'check_in' => Carbon::parse($checkout)->subDay()->toDateString(),
+            'check_out' => $checkout, 'guests' => 2, 'has_pet' => 'none', 'support_fee' => false,
+            'experiences' => [], 'status' => 'confirmed', 'payment' => 'unpaid', 'pet_fee' => 0,
+            'support_fee_amount' => 0, 'transfer_surcharge' => 0, 'experiences_total' => 0, 'deposit' => 10000,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('cleaning', Availability::whereDate('date', '2027-03-11')->value('status'));
+        if ($checkout !== '2027-03-10') {
+            $this->assertFalse(Availability::query()
+                ->whereDate('date', Carbon::parse($checkout)->addDay())
+                ->where('status', 'cleaning')
+                ->exists());
+        }
+    }
+
+    public static function adminWeekdayCheckouts(): array
+    {
+        return [
+            'monday' => ['2027-03-08'],
+            'tuesday' => ['2027-03-09'],
+            'wednesday' => ['2027-03-10'],
+        ];
+    }
+
+    #[DataProvider('adminReactivationCases')]
+    public function test_admin_status_change_marks_the_cleaning_date(string $checkout, string $status, string $cleaningDate): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-REACTIVATE',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => Carbon::parse($checkout)->subDay()->toDateString(),
+            'check_out' => $checkout,
+            'guests' => 2,
+            'status' => 'cancelled',
+        ]);
+        Availability::create([
+            'date' => $cleaningDate,
+            'status' => $checkout === '2027-03-07' ? 'available' : 'closed',
+        ]);
+        $this->mock(GoogleCalendarSyncService::class, function ($mock) use ($status) {
+            $mock->shouldReceive($status === 'pending' ? 'deleteReservationEvent' : 'createReservationEvent')->once();
+        });
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->patch("/admin/reservations/{$reservation->id}", ['status' => $status])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($status, $reservation->fresh()->status);
+        $this->assertSame('cleaning', Availability::whereDate('date', $cleaningDate)->value('status'));
+    }
+
+    public static function adminReactivationCases(): array
+    {
+        return [
+            'monday pending' => ['2027-03-08', 'pending', '2027-03-11'],
+            'tuesday confirmed' => ['2027-03-09', 'confirmed', '2027-03-11'],
+            'wednesday pending' => ['2027-03-10', 'pending', '2027-03-11'],
+            'sunday confirmed' => ['2027-03-07', 'confirmed', '2027-03-08'],
+        ];
+    }
+
+    public function test_admin_new_reservation_rejects_a_thursday_cleaning_conflict(): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        Reservation::create([
+            'reservation_code' => 'RSV-CONFLICT', 'user_id' => $member->id,
+            'check_in' => '2027-03-11', 'check_out' => '2027-03-12', 'guests' => 2, 'status' => 'confirmed',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id, 'check_in' => '2027-03-08', 'check_out' => '2027-03-09',
+            'guests' => 2, 'has_pet' => 'none', 'support_fee' => false, 'experiences' => [],
+            'status' => 'confirmed', 'payment' => 'unpaid', 'pet_fee' => 0,
+            'support_fee_amount' => 0, 'transfer_surcharge' => 0, 'experiences_total' => 0, 'deposit' => 10000,
+        ])->assertSessionHasErrors('check_out');
+
+        $this->assertSame(1, Reservation::count());
+    }
+
+    public function test_admin_status_change_rejects_a_thursday_dayuse_cleaning_conflict(): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-REACTIVATE', 'user_id' => $member->id,
+            'check_in' => '2027-03-08', 'check_out' => '2027-03-09', 'guests' => 2, 'status' => 'cancelled',
+        ]);
+        DayUseReservation::create([
+            'reservation_code' => 'DAY-CONFLICT', 'user_id' => $member->id, 'guest_name' => '会員',
+            'use_date' => '2027-03-11', 'plan' => 'morning', 'status' => 'confirmed',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->patch("/admin/reservations/{$reservation->id}", ['status' => 'pending'])
+            ->assertSessionHasErrors('status');
+
+        $this->assertSame('cancelled', $reservation->fresh()->status);
+        $this->assertFalse(Availability::query()->whereDate('date', '2027-03-11')->where('status', 'cleaning')->exists());
+    }
+
     public function test_admin_reservation_succeeds_when_google_event_creation_fails(): void
     {
         $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
