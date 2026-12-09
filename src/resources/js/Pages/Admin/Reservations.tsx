@@ -2617,14 +2617,6 @@ export default function Reservations({
                                             availabilities={availabilities}
                                             bookedDates={bookedDates}
                                         />
-                                        {newFormError && (
-                                            <p
-                                                role="alert"
-                                                className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-                                            >
-                                                {newFormError}
-                                            </p>
-                                        )}
                                         {newForm.checkIn && (
                                             <p className="text-xs text-gray-500 mt-1.5">
                                                 料金区分:{" "}
@@ -3322,29 +3314,39 @@ export default function Reservations({
                                 </div>
                             </div>
 
-                            <div className="px-6 py-4 border-t border-gray-200 flex gap-3 bg-gray-50 rounded-b-xl">
-                                <button
-                                    onClick={() => {
-                                        setIsNewOpen(false);
-                                        setMemberQuery("");
-                                        setShowMemberDrop(false);
-                                    }}
-                                    className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-100"
-                                >
-                                    キャンセル
-                                </button>
-                                <button
-                                    onClick={handleNewSave}
-                                    disabled={
-                                        !newForm.memberId ||
-                                        !newForm.checkIn ||
-                                        !newForm.checkOut ||
-                                        calc.nights <= 0
-                                    }
-                                    className="flex-1 py-2.5 bg-[#0a2105] text-white rounded-lg text-sm font-medium hover:bg-[#071a04] disabled:opacity-40 disabled:cursor-not-allowed"
-                                >
-                                    予約を登録する
-                                </button>
+                            <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 rounded-b-xl">
+                                {newFormError && (
+                                    <p
+                                        role="alert"
+                                        className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+                                    >
+                                        {newFormError}
+                                    </p>
+                                )}
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={() => {
+                                            setIsNewOpen(false);
+                                            setMemberQuery("");
+                                            setShowMemberDrop(false);
+                                        }}
+                                        className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-100"
+                                    >
+                                        キャンセル
+                                    </button>
+                                    <button
+                                        onClick={handleNewSave}
+                                        disabled={
+                                            !newForm.memberId ||
+                                            !newForm.checkIn ||
+                                            !newForm.checkOut ||
+                                            calc.nights <= 0
+                                        }
+                                        className="flex-1 py-2.5 bg-[#0a2105] text-white rounded-lg text-sm font-medium hover:bg-[#071a04] disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                        予約を登録する
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
