@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\GoogleCalendarSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -66,6 +67,7 @@ class DayUseReservationController extends Controller
                     ->pluck('use_date')
                     ->map(fn ($date) => date('Y-m-d', strtotime((string) $date)))
             )
+            ->merge(Reservation::activeCleaningHoldDates())
             ->unique()
             ->values();
         $dayUseSetting = DayUseSetting::current()->toFrontend();
@@ -294,7 +296,10 @@ class DayUseReservationController extends Controller
             ->whereDate('check_out', '>=', $useDate)
             ->exists();
 
-        if ($hasLodgingReservation) {
+        if ($hasLodgingReservation || Reservation::hasCleaningHoldBetween(
+            Carbon::parse($useDate),
+            Carbon::parse($useDate),
+        )) {
             throw ValidationException::withMessages([
                 'use_date' => '宿泊予約が入っているため、時間貸しを登録できません。',
             ]);

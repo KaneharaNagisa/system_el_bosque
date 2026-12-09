@@ -109,7 +109,8 @@ class MemberReservationController extends Controller
             $checkin = Carbon::parse($validated['checkin']);
             $checkout = Carbon::parse($validated['checkout']);
 
-            if ($this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)) {
+            if ($this->hasConflictingReservation($checkin, $checkout, $samePendingReservation)
+                || $this->hasConflictingCleaningDate(Reservation::cleaningDatesAfterCheckout($checkout), $samePendingReservation)) {
                 throw ValidationException::withMessages([
                     'checkin' => '選択された日程は現在予約できません。空き状況を再確認してください。',
                 ]);
@@ -206,7 +207,7 @@ class MemberReservationController extends Controller
                 ->whereDate('date', '<=', $reservation->check_out)
                 ->get()
                 ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
-            $cleaningDates = $this->cleaningDatesAfterCheckout($reservation->check_out);
+            $cleaningDates = Reservation::cleaningDatesAfterCheckout($reservation->check_out);
             if ($reservation->status !== 'pending' || ! $reservation->hold_expires_at || $reservation->hold_expires_at->lte(now())
                 || $reservation->hold_token !== $validated['hold_token']
                 || ! $this->hasAvailableNights($reservation->check_in, $reservation->check_out, $availabilityByDate)
@@ -254,7 +255,9 @@ class MemberReservationController extends Controller
             ->whereDate('check_out', '>=', $checkin)
             ->exists();
 
-        return $hasLodgingConflict || DayUseReservation::query()
+        return $hasLodgingConflict
+            || Reservation::hasCleaningHoldBetween($checkin, $checkout, $allowedReservation?->id)
+            || DayUseReservation::query()
             ->where('status', 'confirmed')
             ->whereDate('use_date', '>=', $checkin)
             ->whereDate('use_date', '<=', $checkout)
@@ -262,46 +265,14 @@ class MemberReservationController extends Controller
     }
 
     /**
-     * @return array<int, Carbon>
-     */
-    private function cleaningDatesAfterCheckout(Carbon $checkout): array
-    {
-        if ($checkout->isMonday()) {
-            return [$checkout->copy()->addDays(3)];
-        }
-
-        $date = $checkout->copy()->addDay();
-
-        while (! $date->isSaturday() && ! $date->isSunday()) {
-            if ($date->isMonday()) {
-                return [$date];
-            }
-
-            $date->addDay();
-        }
-
-        $cleaningDates = [];
-        while ($date->isSaturday() || $date->isSunday()) {
-            $cleaningDates[] = $date->copy();
-            $date->addDay();
-        }
-
-        if ($date->isMonday()) {
-            $cleaningDates[] = $date;
-        }
-
-        return $cleaningDates;
-    }
-
-    /**
      * @param  array<int, Carbon>  $dates
      */
-    private function hasConflictingCleaningDate(array $dates, Reservation $allowedReservation): bool
+    private function hasConflictingCleaningDate(array $dates, ?Reservation $allowedReservation): bool
     {
         foreach ($dates as $date) {
             $hasLodgingConflict = Reservation::query()
                 ->blocking()
-                ->whereKeyNot($allowedReservation->id)
+                ->when($allowedReservation, fn ($query) => $query->whereKeyNot($allowedReservation->id))
                 ->whereDate('check_in', '<=', $date)
                 ->whereDate('check_out', '>=', $date)
                 ->exists();

@@ -19,6 +19,75 @@ class GoogleCalendarSyncTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_sync_restores_cleaning_after_google_event_disappears(): void
+    {
+        config()->set('services.google_calendar', [
+            'client_id' => 'client-id',
+            'client_secret' => 'client-secret',
+            'refresh_token' => 'refresh-token',
+            'calendar_id' => 'primary',
+        ]);
+        Availability::create(['date' => '2026-09-11', 'status' => 'cleaning', 'note' => '清掃予定']);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/*' => Http::sequence()
+                ->push(['items' => [[
+                    'status' => 'confirmed',
+                    'start' => ['date' => '2026-09-11'],
+                    'end' => ['date' => '2026-09-12'],
+                ]]])
+                ->push(['items' => [[
+                    'status' => 'confirmed',
+                    'start' => ['date' => '2026-09-11'],
+                    'end' => ['date' => '2026-09-12'],
+                ]]])
+                ->push(['items' => []]),
+        ]);
+
+        $calendar = app(GoogleCalendarSyncService::class);
+        $start = CarbonImmutable::parse('2026-09-01');
+        $end = CarbonImmutable::parse('2026-09-30');
+        $calendar->sync($start, $end);
+        $calendar->sync($start, $end);
+        $blocked = Availability::whereDate('date', '2026-09-11')->firstOrFail();
+        $this->assertSame('manual_blocked', $blocked->status);
+        $this->assertArrayNotHasKey('google_cleaning_backup', $blocked->toArray());
+
+        $calendar->sync($start, $end);
+        $restored = Availability::whereDate('date', '2026-09-11')->firstOrFail();
+        $this->assertSame('cleaning', $restored->status);
+        $this->assertSame('清掃予定', $restored->note);
+        $this->assertNull($restored->source);
+        $this->assertNull($restored->google_cleaning_backup);
+    }
+
+    public function test_cleaning_added_during_a_google_block_is_restored_after_sync(): void
+    {
+        config()->set('services.google_calendar', [
+            'client_id' => 'client-id',
+            'client_secret' => 'client-secret',
+            'refresh_token' => 'refresh-token',
+            'calendar_id' => 'primary',
+        ]);
+        Availability::create([
+            'date' => '2026-09-11',
+            'status' => 'manual_blocked',
+            'source' => 'google_calendar',
+        ]);
+        Availability::markCleaning(\Illuminate\Support\Carbon::parse('2026-09-11'));
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/*' => Http::response(['items' => []]),
+        ]);
+
+        app(GoogleCalendarSyncService::class)->sync(
+            CarbonImmutable::parse('2026-09-01'),
+            CarbonImmutable::parse('2026-09-30'),
+        );
+
+        $this->assertSame('cleaning', Availability::whereDate('date', '2026-09-11')->value('status'));
+    }
+
     public function test_it_syncs_busy_dates_without_overwriting_manual_blocks(): void
     {
         config()->set('services.google_calendar', [

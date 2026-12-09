@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Reservation extends Model
@@ -68,6 +70,62 @@ class Reservation extends Model
                 ->where('hold_expires_at', '<=', now())
                 ->update(['status' => 'cancelled']);
         });
+    }
+
+    /**
+     * @return array<int, Carbon>
+     */
+    public static function cleaningDatesAfterCheckout(Carbon $checkout): array
+    {
+        if ($checkout->isMonday()) {
+            return [$checkout->copy()->addDays(3)];
+        }
+
+        $date = $checkout->copy()->addDay();
+
+        while (! $date->isSaturday() && ! $date->isSunday()) {
+            if ($date->isMonday()) {
+                return [$date];
+            }
+
+            $date->addDay();
+        }
+
+        $dates = [];
+        while ($date->isSaturday() || $date->isSunday()) {
+            $dates[] = $date->copy();
+            $date->addDay();
+        }
+
+        if ($date->isMonday()) {
+            $dates[] = $date;
+        }
+
+        return $dates;
+    }
+
+    /** @return Collection<int, string> */
+    public static function activeCleaningHoldDates(?int $exceptId = null): Collection
+    {
+        return static::query()
+            ->where('status', 'pending')
+            ->whereNotNull('hold_expires_at')
+            ->where('hold_expires_at', '>', now())
+            ->when($exceptId !== null, fn (Builder $query) => $query->whereKeyNot($exceptId))
+            ->get(['id', 'check_out'])
+            ->flatMap(fn (Reservation $reservation) => collect(static::cleaningDatesAfterCheckout($reservation->check_out))
+                ->map(fn (Carbon $date) => $date->toDateString()))
+            ->unique()
+            ->values();
+    }
+
+    public static function hasCleaningHoldBetween(Carbon $start, Carbon $end, ?int $exceptId = null): bool
+    {
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString();
+
+        return static::activeCleaningHoldDates($exceptId)
+            ->contains(fn (string $date) => $date >= $startDate && $date <= $endDate);
     }
 
     public function user(): BelongsTo

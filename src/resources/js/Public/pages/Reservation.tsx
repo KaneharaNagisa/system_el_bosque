@@ -65,7 +65,7 @@ export function Reservation() {
 
     // Max checkout = next Monday from checkin (max 3 nights)
     const checkoutMax = (() => {
-        if (!checkin) return "2027-01-01";
+        if (!checkin) return undefined;
         const [y, m, d] = checkin.split("-").map(Number);
         const ci = new Date(y, m - 1, d);
         // Find next Monday from checkin
@@ -81,7 +81,7 @@ export function Reservation() {
 
     // Min checkout = checkin + 1 day
     const checkoutMin = (() => {
-        if (!checkin) return "2026-08-02";
+        if (!checkin) return minCheckin;
         const [y, m, d] = checkin.split("-").map(Number);
         const minDate = new Date(y, m - 1, d + 1);
         return `${minDate.getFullYear()}-${String(minDate.getMonth() + 1).padStart(2, "0")}-${String(minDate.getDate()).padStart(2, "0")}`;
@@ -324,13 +324,13 @@ export function Reservation() {
                                         setCheckoutError("");
                                     }}
                                     min={minCheckin}
-                                    max="2026-12-31"
                                     placeholder="年 / 月 / 日"
                                     isFocused={focusedField === "checkin"}
                                     onFocusChange={(f) =>
                                         setFocusedField(f ? "checkin" : "")
                                     }
                                     disabledDaysOfWeek={[1, 2, 3, 4]}
+                                    disabledMonths={[0, 1]}
                                     unavailableDates={unavailableDates}
                                 />
                             </div>
@@ -360,6 +360,7 @@ export function Reservation() {
                                     }}
                                     disabled={!checkin}
                                     disabledDaysOfWeek={[2, 3, 4, 5]}
+                                    disabledMonths={[0, 1]}
                                     unavailableDates={unavailableDates}
                                 />
                                 {checkoutError && (

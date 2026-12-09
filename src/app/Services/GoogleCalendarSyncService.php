@@ -32,10 +32,24 @@ class GoogleCalendarSyncService
         $conflictedDates = $this->lastConflictDates;
 
         DB::transaction(function () use ($start, $end, $blockedDates) {
+            Reservation::lockBooking();
             Availability::query()
                 ->where('source', self::SOURCE)
                 ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-                ->delete();
+                ->lockForUpdate()
+                ->get()
+                ->each(function (Availability $availability) {
+                    if ($availability->google_cleaning_backup !== null) {
+                        $availability->update([
+                            'status' => 'cleaning',
+                            'note' => $availability->google_cleaning_backup['note'],
+                            'source' => $availability->google_cleaning_backup['source'],
+                            'google_cleaning_backup' => null,
+                        ]);
+                    } else {
+                        $availability->delete();
+                    }
+                });
 
             foreach ($blockedDates as $date) {
                 $availability = Availability::query()
@@ -50,6 +64,9 @@ class GoogleCalendarSyncService
                     'status' => 'manual_blocked',
                     'note' => 'Googleカレンダーの予定により予約不可',
                     'source' => self::SOURCE,
+                    'google_cleaning_backup' => $availability?->status === 'cleaning'
+                        ? ['note' => $availability->note, 'source' => $availability->source]
+                        : null,
                 ];
 
                 if ($availability) {

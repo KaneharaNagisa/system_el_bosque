@@ -11,6 +11,7 @@ interface DatePickerProps {
     onFocusChange?: (focused: boolean) => void;
     disabled?: boolean;
     disabledDaysOfWeek?: number[];
+    disabledMonths?: number[];
     unavailableDates?: Set<string>;
 }
 
@@ -67,6 +68,7 @@ export function DatePicker({
     onFocusChange,
     disabled = false,
     disabledDaysOfWeek = [],
+    disabledMonths = [],
     unavailableDates,
 }: DatePickerProps) {
     const [open, setOpen] = useState(false);
@@ -162,6 +164,7 @@ export function DatePicker({
         )
             return true;
         if (disabledDaysOfWeek.includes(date.getDay())) return true;
+        if (disabledMonths.includes(date.getMonth())) return true;
         if (unavailableDates?.has(formatDate(date))) return true;
         return false;
     };

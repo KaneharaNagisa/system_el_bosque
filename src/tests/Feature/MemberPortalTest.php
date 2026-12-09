@@ -656,6 +656,76 @@ class MemberPortalTest extends TestCase
         $this->assertSame('cancelled', $hold->fresh()->status);
     }
 
+    public function test_cleaning_dates_are_held_for_lodging_and_dayuse_until_expiry(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 08:00:00', 'Asia/Tokyo'));
+        config()->set('app.dayuse_enabled', true);
+        $member = User::factory()->create(['status' => 'active']);
+        $other = User::factory()->create(['status' => 'active']);
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $payload = [
+            'checkin' => '2026-10-23', 'checkout' => '2026-10-24', 'guests' => 2,
+            'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ];
+        $this->actingAs($member)->post('/reservations', $payload)->assertSessionHasNoErrors();
+
+        $this->get('/reservation')->assertInertia(fn (Assert $page) => $page
+            ->where('availability', fn ($availability) => collect($availability)->contains(
+                fn ($item) => $item['date'] === '2026-10-25' && $item['status'] === 'cleaning'
+            )));
+        $otherPayload = array_merge($payload, ['checkin' => '2026-10-25', 'checkout' => '2026-10-26']);
+        $this->actingAs($other)->post('/reservations', $otherPayload)->assertSessionHasErrors('checkin');
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $other->id, 'check_in' => '2026-10-25', 'check_out' => '2026-10-26',
+            'guests' => 2, 'has_pet' => 'none', 'support_fee' => false, 'experiences' => [],
+            'status' => 'confirmed', 'payment' => 'unpaid', 'pet_fee' => 0,
+            'support_fee_amount' => 0, 'transfer_surcharge' => 0, 'experiences_total' => 0, 'deposit' => 10000,
+        ])->assertSessionHasErrors('check_in');
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/day-use/reservations', [
+            'member_db_id' => $other->id, 'use_date' => '2026-10-25', 'plan' => 'morning',
+            'status' => 'confirmed',
+        ])->assertSessionHasErrors('use_date');
+
+        $this->travel(30)->minutes();
+        $this->actingAs($other)->post('/reservations', $otherPayload)
+            ->assertRedirect('/reservation/confirm')->assertSessionHasNoErrors();
+    }
+
+    public function test_cleaning_conflict_is_rejected_before_a_hold_is_created(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 08:00:00', 'Asia/Tokyo'));
+        $member = User::factory()->create(['status' => 'active']);
+        DayUseReservation::create([
+            'reservation_code' => 'DAY-CLEANING',
+            'guest_name' => '利用者',
+            'use_date' => '2026-10-25',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($member)->post('/reservations', [
+            'checkin' => '2026-10-23', 'checkout' => '2026-10-24', 'guests' => 2,
+            'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ])->assertSessionHasErrors('checkin');
+        $this->assertSame(0, Reservation::count());
+    }
+
+    public function test_monday_checkout_holds_thursday_and_cancellation_releases_it(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-01 08:00:00', 'Asia/Tokyo'));
+        $member = User::factory()->create(['status' => 'active']);
+        $this->actingAs($member)->post('/reservations', [
+            'checkin' => '2026-10-25', 'checkout' => '2026-10-26', 'guests' => 2,
+            'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ])->assertSessionHasNoErrors();
+        $hold = Reservation::firstOrFail();
+
+        $this->assertContains('2026-10-29', Reservation::activeCleaningHoldDates()->all());
+        $this->assertNotContains('2026-10-31', Reservation::activeCleaningHoldDates()->all());
+        $this->actingAs($member)->delete("/reservations/{$hold->id}/cancel")->assertSessionHasNoErrors();
+        $this->assertNotContains('2026-10-29', Reservation::activeCleaningHoldDates()->all());
+    }
+
     public function test_admin_and_public_dayuse_cannot_book_a_temporary_lodging_hold(): void
     {
         $this->travelTo(Carbon::parse('2026-10-23 01:00:00', 'UTC'));

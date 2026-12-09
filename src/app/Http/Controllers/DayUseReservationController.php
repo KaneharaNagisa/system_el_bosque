@@ -72,7 +72,7 @@ class DayUseReservationController extends Controller
                 ->where('status', 'confirmed')
                 ->exists();
 
-            if ($hasLodgingReservation || $hasDayUseReservation) {
+            if ($hasLodgingReservation || Reservation::hasCleaningHoldBetween(today(), today()) || $hasDayUseReservation) {
                 throw ValidationException::withMessages([
                     'plan' => '本日は既に予約が入っているため、時間貸しを予約できません。',
                 ]);

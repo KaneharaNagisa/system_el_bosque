@@ -62,7 +62,8 @@ class PublicSiteController extends Controller
                 ->blocking()
                 ->whereDate('check_in', '<=', today())
                 ->whereDate('check_out', '>=', today())
-                ->exists(),
+                ->exists() || (in_array($page, ['dayuse', 'dayuse-reservation'], true)
+                    && Reservation::hasCleaningHoldBetween(today(), today())),
             'dayUseIsBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && DayUseReservation::query()
                 ->where('status', 'confirmed')
                 ->whereDate('use_date', today())
@@ -287,6 +288,21 @@ class PublicSiteController extends Controller
                         'source' => 'reservation',
                         'created_at' => $availability[$dateString]['created_at'] ?? null,
                         'updated_at' => $availability[$dateString]['updated_at'] ?? null,
+                    ];
+                }
+            });
+
+        Reservation::activeCleaningHoldDates()
+            ->each(function (string $date) use ($availability) {
+                if (! isset($availability[$date]) || $availability[$date]['status'] === 'available') {
+                    $availability[$date] = [
+                        'id' => $availability[$date]['id'] ?? null,
+                        'date' => $date,
+                        'status' => 'cleaning',
+                        'note' => '清掃準備中',
+                        'source' => 'reservation_hold',
+                        'created_at' => $availability[$date]['created_at'] ?? null,
+                        'updated_at' => $availability[$date]['updated_at'] ?? null,
                     ];
                 }
             });

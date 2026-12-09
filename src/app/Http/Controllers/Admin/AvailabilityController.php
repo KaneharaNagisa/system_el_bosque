@@ -10,6 +10,7 @@ use App\Services\GoogleCalendarSyncService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -24,6 +25,12 @@ class AvailabilityController extends Controller
             ->mapWithKeys(fn ($a) => [
                 $a->date->format('Y-m-d') => $a->status,
             ]);
+
+        Reservation::activeCleaningHoldDates()->each(function (string $date) use ($availabilities) {
+            if (! isset($availabilities[$date]) || $availabilities[$date] === 'available') {
+                $availabilities[$date] = 'cleaning';
+            }
+        });
 
         $bookedReservations = Reservation::with('user')
             ->blocking()
@@ -77,13 +84,17 @@ class AvailabilityController extends Controller
             'status' => ['required', 'in:available,booked,cleaning,closed,offseason,manual_blocked'],
         ]);
 
-        Availability::updateOrCreate(
-            ['date' => $request->date],
-            [
-                'status' => $request->status,
-                'source' => null,
-            ]
-        );
+        DB::transaction(function () use ($request) {
+            Reservation::lockBooking();
+            Availability::updateOrCreate(
+                ['date' => $request->date],
+                [
+                    'status' => $request->status,
+                    'source' => null,
+                    'google_cleaning_backup' => null,
+                ]
+            );
+        });
 
         return back()->with('message', '予約枠を更新しました');
     }

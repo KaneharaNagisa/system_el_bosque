@@ -19,7 +19,6 @@ const DAY_NAMES = ["日", "月", "火", "水", "木", "金", "土"];
 // Operating season: March (3) – December (12)
 const SEASON_START_MONTH = 2; // 0-indexed
 const SEASON_END_MONTH = 11;
-const YEAR = 2026;
 
 // Tue=2, Wed=3, Thu=4 are closed days
 const CLOSED_DAYS = [2, 3, 4];
@@ -252,6 +251,7 @@ export function AvailabilityCalendar({
               : today.getMonth();
 
     const [viewMonth, setViewMonth] = useState(initialMonth);
+    const [viewYear, setViewYear] = useState(today.getFullYear());
 
     // Sync calendar to checkin month
     useEffect(() => {
@@ -260,18 +260,31 @@ export function AvailabilityCalendar({
             const m = checkinDate.getMonth();
             if (m >= SEASON_START_MONTH && m <= SEASON_END_MONTH) {
                 setViewMonth(m);
+                setViewYear(checkinDate.getFullYear());
             }
         }
     }, [checkin]);
 
-    const canGoPrev = viewMonth > SEASON_START_MONTH;
-    const canGoNext = viewMonth < SEASON_END_MONTH;
+    const canGoPrev =
+        viewYear > today.getFullYear() ||
+        (viewYear === today.getFullYear() && viewMonth > SEASON_START_MONTH);
 
     const goPrev = () => {
-        if (canGoPrev) setViewMonth((m) => m - 1);
+        if (!canGoPrev) return;
+        if (viewMonth === SEASON_START_MONTH) {
+            setViewYear((year) => year - 1);
+            setViewMonth(SEASON_END_MONTH);
+        } else {
+            setViewMonth((month) => month - 1);
+        }
     };
     const goNext = () => {
-        if (canGoNext) setViewMonth((m) => m + 1);
+        if (viewMonth === SEASON_END_MONTH) {
+            setViewYear((year) => year + 1);
+            setViewMonth(SEASON_START_MONTH);
+        } else {
+            setViewMonth((month) => month + 1);
+        }
     };
 
     // Valid checkout dates when checkin is set
@@ -302,10 +315,10 @@ export function AvailabilityCalendar({
 
     // Build calendar grid
     const calendarData = useMemo(() => {
-        const daysInMonth = getDaysInMonth(YEAR, viewMonth);
-        const firstDay = getFirstDayOfMonth(YEAR, viewMonth);
+        const daysInMonth = getDaysInMonth(viewYear, viewMonth);
+        const firstDay = getFirstDayOfMonth(viewYear, viewMonth);
         const prevMonthDays = getDaysInMonth(
-            viewMonth === 0 ? YEAR - 1 : YEAR,
+            viewMonth === 0 ? viewYear - 1 : viewYear,
             viewMonth === 0 ? 11 : viewMonth - 1,
         );
 
@@ -322,13 +335,14 @@ export function AvailabilityCalendar({
         for (let i = firstDay - 1; i >= 0; i--) {
             const d = prevMonthDays - i;
             const m = viewMonth === 0 ? 11 : viewMonth - 1;
+            const year = viewMonth === 0 ? viewYear - 1 : viewYear;
             cells.push({
                 day: d,
                 month: m,
-                year: YEAR,
+                year,
                 isCurrentMonth: false,
                 status: "closed",
-                dateStr: fmtDate(YEAR, m, d),
+                dateStr: fmtDate(year, m, d),
             });
         }
         // Current month
@@ -336,12 +350,12 @@ export function AvailabilityCalendar({
             cells.push({
                 day: d,
                 month: viewMonth,
-                year: YEAR,
+                year: viewYear,
                 isCurrentMonth: true,
                 status:
-                    availabilityByDate[fmtDate(YEAR, viewMonth, d)] ??
-                    getDefaultStatus(YEAR, viewMonth, d),
-                dateStr: fmtDate(YEAR, viewMonth, d),
+                    availabilityByDate[fmtDate(viewYear, viewMonth, d)] ??
+                    getDefaultStatus(viewYear, viewMonth, d),
+                dateStr: fmtDate(viewYear, viewMonth, d),
             });
         }
         // Fill remaining
@@ -349,18 +363,19 @@ export function AvailabilityCalendar({
         if (remaining < 7) {
             for (let d = 1; d <= remaining; d++) {
                 const m = viewMonth === 11 ? 0 : viewMonth + 1;
+                const year = viewMonth === 11 ? viewYear + 1 : viewYear;
                 cells.push({
                     day: d,
                     month: m,
-                    year: YEAR,
+                    year,
                     isCurrentMonth: false,
                     status: "closed",
-                    dateStr: fmtDate(YEAR, m, d),
+                    dateStr: fmtDate(year, m, d),
                 });
             }
         }
         return cells;
-    }, [availabilityByDate, viewMonth]);
+    }, [availabilityByDate, viewMonth, viewYear]);
 
     // Summary counts for current month
     const summary = useMemo(() => {
@@ -420,20 +435,19 @@ export function AvailabilityCalendar({
                         letterSpacing: "0.05em",
                     }}
                 >
-                    {YEAR}年 {MONTHS[viewMonth]}　空き状況
+                    {viewYear}年 {MONTHS[viewMonth]}　空き状況
                 </span>
                 <button
                     onClick={goNext}
-                    disabled={!canGoNext}
                     style={{
                         background: "none",
                         border: "1px solid rgba(212,176,112,0.25)",
                         borderRadius: "3px",
-                        cursor: canGoNext ? "pointer" : "not-allowed",
+                        cursor: "pointer",
                         padding: "0.4rem 0.6rem",
                         display: "flex",
                         alignItems: "center",
-                        opacity: canGoNext ? 1 : 0.3,
+                        opacity: 1,
                         transition: "opacity 0.2s",
                     }}
                     aria-label="翌月"

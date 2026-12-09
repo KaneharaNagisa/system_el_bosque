@@ -112,6 +112,7 @@ class ReservationController extends Controller
                     ->get()
                     ->map(fn (DayUseReservation $reservation) => $reservation->use_date->toDateString())
             )
+            ->merge(Reservation::activeCleaningHoldDates())
             ->unique()
             ->values()
             ->all();
@@ -184,7 +185,10 @@ class ReservationController extends Controller
                 ->whereDate('check_out', '>=', $request->check_in)
                 ->exists();
 
-            if ($hasOverlap) {
+            if ($hasOverlap || Reservation::hasCleaningHoldBetween(
+                Carbon::parse($request->check_in),
+                Carbon::parse($request->check_out),
+            )) {
                 throw ValidationException::withMessages([
                     'check_in' => '選択された日程は現在予約できません。空き状況を再確認してください。',
                 ]);
@@ -313,7 +317,11 @@ class ReservationController extends Controller
                     ->whereDate('use_date', '>=', $reservation->check_in)
                     ->whereDate('use_date', '<=', $reservation->check_out)
                     ->exists();
-                if ($hasOverlap || $hasDayUseOverlap) {
+                if ($hasOverlap || $hasDayUseOverlap || Reservation::hasCleaningHoldBetween(
+                    $reservation->check_in,
+                    $reservation->check_out,
+                    $reservation->id,
+                )) {
                     throw ValidationException::withMessages([
                         'status' => '選択した日程に予約が入っているため、宿泊予約を有効にできません。',
                     ]);
