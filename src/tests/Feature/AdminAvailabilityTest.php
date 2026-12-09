@@ -50,7 +50,8 @@ class AdminAvailabilityTest extends TestCase
             ->assertInertia(fn(Assert $page) => $page
                 ->component('Admin/Availability')
                 ->where('availabilities.2026-10-09', 'available')
-                ->where('bookedReservations.2026-10-09.status', 'pending'));
+                ->where('bookedReservations.2026-10-09.status', 'pending')
+                ->where('bookedReservations.2026-10-10.status', 'pending'));
     }
 
     public function test_admin_reservation_calendar_marks_pending_reservations_as_booked(): void
@@ -81,6 +82,7 @@ class AdminAvailabilityTest extends TestCase
             ->assertOk()
             ->assertInertia(fn(Assert $page) => $page
                 ->component('Admin/Reservations')
-                ->where('bookedDates.0', '2026-10-09'));
+                ->where('bookedDates.0', '2026-10-09')
+                ->where('bookedDates.1', '2026-10-10'));
     }
 }

@@ -867,7 +867,71 @@ class MemberPortalTest extends TestCase
                 ->component('Public/Page')
                 ->where('page', 'reservation')
                 ->where('availability.0.date', '2026-10-09')
-                ->where('availability.0.status', 'booked'));
+                ->where('availability.0.status', 'booked')
+                ->where('availability.1.date', '2026-10-10')
+                ->where('availability.1.status', 'booked'));
+    }
+
+    public function test_lodging_reservations_cannot_overlap_on_a_checkout_date(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-01'));
+        $member = User::factory()->create(['status' => 'active']);
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        Availability::create(['date' => '2026-10-22', 'status' => 'available']);
+        Reservation::create([
+            'reservation_code' => 'RSV-BOUNDARY',
+            'user_id' => $member->id,
+            'check_in' => '2026-10-23',
+            'check_out' => '2026-10-24',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+        ]);
+        $payload = ['guests' => 2, 'pets' => 'none', 'supportPlan' => 'no', 'experiences' => []];
+
+        $this->actingAs($member)->post('/reservations', $payload + [
+            'checkin' => '2026-10-24', 'checkout' => '2026-10-25',
+        ])->assertSessionHasErrors('checkin');
+        $this->actingAs($member)->post('/reservations', $payload + [
+            'checkin' => '2026-10-22', 'checkout' => '2026-10-23',
+        ])->assertSessionHasErrors('checkin');
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id, 'check_in' => '2026-10-24', 'check_out' => '2026-10-25',
+            'guests' => 2, 'has_pet' => 'none', 'support_fee' => false, 'experiences' => [],
+            'status' => 'confirmed', 'payment' => 'unpaid', 'pet_fee' => 0,
+            'support_fee_amount' => 0, 'transfer_surcharge' => 0, 'experiences_total' => 0, 'deposit' => 10000,
+        ])->assertSessionHasErrors('check_in');
+        $this->assertSame(1, Reservation::count());
+    }
+
+    public function test_lodging_checkout_cannot_overlap_a_day_use_reservation(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-01'));
+        $member = User::factory()->create(['status' => 'active']);
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        DayUseReservation::create([
+            'reservation_code' => 'DAY-CHECKOUT',
+            'user_id' => $member->id,
+            'guest_name' => '時間貸し利用者',
+            'use_date' => '2026-10-24',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($member)->post('/reservations', [
+            'checkin' => '2026-10-23', 'checkout' => '2026-10-24',
+            'guests' => 2, 'pets' => 'none', 'supportPlan' => 'no', 'experiences' => [],
+        ])->assertSessionHasErrors('checkin');
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id, 'check_in' => '2026-10-23', 'check_out' => '2026-10-24',
+            'guests' => 2, 'has_pet' => 'none', 'support_fee' => false, 'experiences' => [],
+            'status' => 'confirmed', 'payment' => 'unpaid', 'pet_fee' => 0,
+            'support_fee_amount' => 0, 'transfer_surcharge' => 0, 'experiences_total' => 0, 'deposit' => 10000,
+        ])->assertSessionHasErrors('check_in');
+
+        $this->assertSame(0, Reservation::count());
     }
 
     public function test_guest_news_list_hides_member_only_announcements(): void

@@ -8,6 +8,7 @@ use App\Models\DayUseReservation;
 use App\Models\News;
 use App\Models\Reservation;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -413,6 +414,41 @@ class AdminDayUseManagementTest extends TestCase
             'plan' => 'morning',
             'status' => 'confirmed',
         ])->assertSessionHasErrors('use_date');
+    }
+
+    public function test_day_use_cannot_be_booked_on_a_lodging_checkout_date(): void
+    {
+        config()->set('app.dayuse_enabled', true);
+        $this->travelTo(Carbon::parse('2026-10-24 08:00:00', 'Asia/Tokyo'));
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        Reservation::create([
+            'reservation_code' => 'RSV-DAYUSE-CHECKOUT',
+            'user_id' => $member->id,
+            'check_in' => '2026-10-23',
+            'check_out' => '2026-10-24',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->get('/admin/day-use/reservations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('bookedDates.1', '2026-10-24'));
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/day-use/reservations', [
+            'member_db_id' => $member->id,
+            'use_date' => '2026-10-24',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ])->assertSessionHasErrors('use_date');
+        $this->get('/dayuse')->assertInertia(fn (Assert $page) => $page->where('dayUseIsLodgingBooked', true));
+        $this->actingAs($member, 'dayuse')->post('/dayuse/reservations', [
+            'plan' => 'morning',
+            'termsAccepted' => true,
+        ])->assertSessionHasErrors('plan');
     }
 
     public function test_admin_day_use_settings_and_member_usage_counts_are_returned(): void

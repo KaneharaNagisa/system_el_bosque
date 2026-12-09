@@ -41,7 +41,7 @@ class MemberReservationController extends Controller
 
         $availabilityByDate = Availability::query()
             ->whereDate('date', '>=', $checkin)
-            ->whereDate('date', '<', $checkout)
+            ->whereDate('date', '<=', $checkout)
             ->get()
             ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
 
@@ -117,7 +117,7 @@ class MemberReservationController extends Controller
 
             $availabilityByDate = Availability::query()
                 ->whereDate('date', '>=', $checkin)
-                ->whereDate('date', '<', $checkout)
+                ->whereDate('date', '<=', $checkout)
                 ->get()
                 ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
             if (! $this->hasAvailableNights($checkin, $checkout, $availabilityByDate)) {
@@ -203,7 +203,7 @@ class MemberReservationController extends Controller
             $reservation->refresh();
             $availabilityByDate = Availability::query()
                 ->whereDate('date', '>=', $reservation->check_in)
-                ->whereDate('date', '<', $reservation->check_out)
+                ->whereDate('date', '<=', $reservation->check_out)
                 ->get()
                 ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
             $cleaningDates = $this->cleaningDatesAfterCheckout($reservation->check_out);
@@ -250,14 +250,14 @@ class MemberReservationController extends Controller
         $hasLodgingConflict = Reservation::query()
             ->blocking()
             ->when($allowedReservation, fn ($query) => $query->whereKeyNot($allowedReservation->id))
-            ->whereDate('check_in', '<', $checkout)
-            ->whereDate('check_out', '>', $checkin)
+            ->whereDate('check_in', '<=', $checkout)
+            ->whereDate('check_out', '>=', $checkin)
             ->exists();
 
         return $hasLodgingConflict || DayUseReservation::query()
             ->where('status', 'confirmed')
             ->whereDate('use_date', '>=', $checkin)
-            ->whereDate('use_date', '<', $checkout)
+            ->whereDate('use_date', '<=', $checkout)
             ->exists();
     }
 
@@ -303,7 +303,7 @@ class MemberReservationController extends Controller
                 ->blocking()
                 ->whereKeyNot($allowedReservation->id)
                 ->whereDate('check_in', '<=', $date)
-                ->whereDate('check_out', '>', $date)
+                ->whereDate('check_out', '>=', $date)
                 ->exists();
 
             if ($hasLodgingConflict || DayUseReservation::query()
@@ -319,7 +319,7 @@ class MemberReservationController extends Controller
 
     private function hasAvailableNights(Carbon $checkin, Carbon $checkout, $availabilityByDate): bool
     {
-        for ($date = $checkin->copy(); $date->lt($checkout); $date->addDay()) {
+        for ($date = $checkin->copy(); $date->lte($checkout); $date->addDay()) {
             $availability = $availabilityByDate->get($date->toDateString());
 
             if ($availability) {

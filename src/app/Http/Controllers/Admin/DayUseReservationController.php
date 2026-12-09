@@ -58,7 +58,7 @@ class DayUseReservationController extends Controller
             ->get()
             ->flatMap(fn (Reservation $reservation) => collect(range(
                 0,
-                $reservation->check_in->diffInDays($reservation->check_out) - 1,
+                $reservation->check_in->diffInDays($reservation->check_out),
             ))->map(fn (int $offset) => $reservation->check_in->copy()->addDays($offset)->toDateString()))
             ->merge(
                 DayUseReservation::query()
@@ -291,7 +291,7 @@ class DayUseReservationController extends Controller
         $hasLodgingReservation = Reservation::query()
             ->blocking()
             ->whereDate('check_in', '<=', $useDate)
-            ->whereDate('check_out', '>', $useDate)
+            ->whereDate('check_out', '>=', $useDate)
             ->exists();
 
         if ($hasLodgingReservation) {

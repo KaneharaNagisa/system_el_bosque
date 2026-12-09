@@ -101,7 +101,7 @@ class ReservationController extends Controller
         $bookedDates = Reservation::blocking()
             ->get()
             ->flatMap(
-                fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))
+                fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out)))
                     ->map(fn ($i) => $r->check_in->copy()->addDays($i)->format('Y-m-d'))
             )
             ->unique()
@@ -180,8 +180,8 @@ class ReservationController extends Controller
 
             $hasOverlap = Reservation::query()
                 ->blocking()
-                ->whereDate('check_in', '<', $request->check_out)
-                ->whereDate('check_out', '>', $request->check_in)
+                ->whereDate('check_in', '<=', $request->check_out)
+                ->whereDate('check_out', '>=', $request->check_in)
                 ->exists();
 
             if ($hasOverlap) {
@@ -193,7 +193,7 @@ class ReservationController extends Controller
             $hasCleaningDate = Availability::query()
                 ->where('status', 'cleaning')
                 ->whereDate('date', '>=', $request->check_in)
-                ->whereDate('date', '<', $request->check_out)
+                ->whereDate('date', '<=', $request->check_out)
                 ->exists();
 
             if ($hasCleaningDate) {
@@ -205,7 +205,7 @@ class ReservationController extends Controller
             $hasDayUseOverlap = DayUseReservation::query()
                 ->where('status', 'confirmed')
                 ->whereDate('use_date', '>=', $request->check_in)
-                ->whereDate('use_date', '<', $request->check_out)
+                ->whereDate('use_date', '<=', $request->check_out)
                 ->exists();
 
             if ($hasDayUseOverlap) {
@@ -219,7 +219,7 @@ class ReservationController extends Controller
                 $hasCleaningDateConflict = Reservation::query()
                     ->blocking()
                     ->whereDate('check_in', '<=', $checkoutNextDay)
-                    ->whereDate('check_out', '>', $checkoutNextDay)
+                    ->whereDate('check_out', '>=', $checkoutNextDay)
                     ->exists();
                 $hasDayUseCleaningConflict = DayUseReservation::query()
                     ->where('status', 'confirmed')
@@ -305,13 +305,13 @@ class ReservationController extends Controller
                 $hasOverlap = Reservation::query()
                     ->blocking()
                     ->whereKeyNot($reservation->id)
-                    ->whereDate('check_in', '<', $reservation->check_out)
-                    ->whereDate('check_out', '>', $reservation->check_in)
+                    ->whereDate('check_in', '<=', $reservation->check_out)
+                    ->whereDate('check_out', '>=', $reservation->check_in)
                     ->exists();
                 $hasDayUseOverlap = DayUseReservation::query()
                     ->whereIn('status', ['pending', 'confirmed'])
                     ->whereDate('use_date', '>=', $reservation->check_in)
-                    ->whereDate('use_date', '<', $reservation->check_out)
+                    ->whereDate('use_date', '<=', $reservation->check_out)
                     ->exists();
                 if ($hasOverlap || $hasDayUseOverlap) {
                     throw ValidationException::withMessages([

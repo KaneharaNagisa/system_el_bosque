@@ -65,7 +65,7 @@ class DayUseReservationController extends Controller
             $hasLodgingReservation = Reservation::query()
                 ->blocking()
                 ->whereDate('check_in', '<=', $useDate)
-                ->whereDate('check_out', '>', $useDate)
+                ->whereDate('check_out', '>=', $useDate)
                 ->exists();
             $hasDayUseReservation = DayUseReservation::query()
                 ->whereDate('use_date', $useDate)

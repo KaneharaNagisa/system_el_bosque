@@ -61,7 +61,7 @@ class PublicSiteController extends Controller
             'dayUseIsLodgingBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && Reservation::query()
                 ->blocking()
                 ->whereDate('check_in', '<=', today())
-                ->whereDate('check_out', '>', today())
+                ->whereDate('check_out', '>=', today())
                 ->exists(),
             'dayUseIsBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && DayUseReservation::query()
                 ->where('status', 'confirmed')
@@ -274,10 +274,10 @@ class PublicSiteController extends Controller
 
         Reservation::query()
             ->blocking()
-            ->whereDate('check_out', '>', today())
+            ->whereDate('check_out', '>=', today())
             ->get()
             ->each(function (Reservation $reservation) use ($availability) {
-                foreach (CarbonPeriod::create($reservation->check_in, $reservation->check_out->copy()->subDay()) as $date) {
+                foreach (CarbonPeriod::create($reservation->check_in, $reservation->check_out) as $date) {
                     $dateString = $date->format('Y-m-d');
                     $availability[$dateString] = [
                         'id' => $availability[$dateString]['id'] ?? null,

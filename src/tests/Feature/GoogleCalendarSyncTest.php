@@ -130,8 +130,8 @@ class GoogleCalendarSyncTest extends TestCase
                 'items' => [
                     [
                         'status' => 'confirmed',
-                        'start' => ['date' => '2026-09-21'],
-                        'end' => ['date' => '2026-09-22'],
+                        'start' => ['date' => '2026-09-23'],
+                        'end' => ['date' => '2026-09-24'],
                     ],
                 ],
             ]),
@@ -143,7 +143,7 @@ class GoogleCalendarSyncTest extends TestCase
         );
 
         Mail::assertSent(GoogleCalendarReservationConflictMail::class, function ($mail) {
-            return $mail->dates === ['2026-09-21'];
+            return $mail->dates === ['2026-09-23'];
         });
     }
 
@@ -243,7 +243,7 @@ class GoogleCalendarSyncTest extends TestCase
             && str_contains($request->url(), '/calendar/v3/calendars/')
             && $request['summary'] === 'エルボスケ予約'
             && $request['start']['date'] === '2026-09-20'
-            && $request['end']['date'] === '2026-09-23');
+            && $request['end']['date'] === '2026-09-24');
     }
 
     public function test_it_deletes_a_stored_reservation_event(): void

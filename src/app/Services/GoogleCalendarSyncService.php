@@ -102,7 +102,7 @@ class GoogleCalendarSyncService
                 'timeZone' => $timezone,
             ],
             'end' => [
-                'date' => $reservation->check_out->toDateString(),
+                'date' => $reservation->check_out->copy()->addDay()->toDateString(),
                 'timeZone' => $timezone,
             ],
             'extendedProperties' => [
@@ -210,7 +210,7 @@ class GoogleCalendarSyncService
             ->filter(function (string $date) use ($confirmedReservations) {
                 return $confirmedReservations->contains(
                     fn (Reservation $reservation): bool => $reservation->check_in->lte($date)
-                        && $reservation->check_out->gt($date)
+                        && $reservation->check_out->gte($date)
                 );
             })
             ->unique()

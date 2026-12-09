@@ -29,9 +29,9 @@ class AvailabilityController extends Controller
             ->blocking()
             ->get()
             ->flatMap(
-                fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out) - 1))
+                fn ($r) => collect(range(0, $r->check_in->diffInDays($r->check_out)))
                     ->map(fn ($i) => [
-                        'date' => $r->check_in->addDays($i)->format('Y-m-d'),
+                        'date' => $r->check_in->copy()->addDays($i)->format('Y-m-d'),
                         'info' => [
                             'id' => 'RSV-'.str_pad($r->id, 3, '0', STR_PAD_LEFT),
                             'guestName' => $r->user->name,
