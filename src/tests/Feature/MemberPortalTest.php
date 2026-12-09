@@ -1808,12 +1808,13 @@ class MemberPortalTest extends TestCase
 
             $reservation = DayUseReservation::where('user_id', $user->id)->firstOrFail();
             $this->assertSame('confirmed', $reservation->status);
-            $this->assertSame(today()->toDateString(), $reservation->use_date->toDateString());
+            $this->assertSame('2026-12-07', $reservation->use_date->toDateString());
             $this->assertSame('day-use-member-event', $reservation->google_calendar_event_id);
             $this->assertDatabaseCount('day_use_reservations', 1);
             Http::assertSent(fn ($request) => $request->method() === 'POST'
                 && str_contains($request->url(), '/calendar/v3/calendars/')
-                && $request['summary'] === 'エルボスケ 時間貸し 午前');
+                && $request['summary'] === 'エルボスケ 時間貸し 午前'
+                && $request['start']['date'] === '2026-12-07');
         } finally {
             Carbon::setTestNow();
         }
@@ -1857,6 +1858,67 @@ class MemberPortalTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    #[DataProvider('dayuseBookingCutoffs')]
+    public function test_dayuse_booking_cutoffs_use_japan_time(string $time, string $plan, bool $allowed): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 '.$time, 'Asia/Tokyo'));
+        DayUseSetting::current()->update(['winter_start_month' => 1, 'winter_end_month' => 3]);
+        $user = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, function ($mock) use ($allowed) {
+            $expectation = $mock->shouldReceive('createDayUseReservationEvent');
+            $allowed ? $expectation->once() : $expectation->never();
+        });
+
+        $response = $this->actingAs($user, 'dayuse')->post('/dayuse/reservations', [
+            'plan' => $plan, 'termsAccepted' => true,
+        ]);
+        if ($allowed) {
+            $response->assertRedirect('/dayuse/mypage')->assertSessionHasNoErrors();
+        } else {
+            $response->assertSessionHasErrors('plan');
+        }
+    }
+
+    public static function dayuseBookingCutoffs(): array
+    {
+        return [
+            'morning before 9' => ['08:59:00', 'morning', true],
+            'morning at 9' => ['09:00:00', 'morning', false],
+            'full day at 9' => ['09:00:00', 'full_day', false],
+            'afternoon before 13' => ['12:59:00', 'afternoon', true],
+            'afternoon at 13' => ['13:00:00', 'afternoon', false],
+        ];
+    }
+
+    #[DataProvider('dayuseWinterBoundaryCases')]
+    public function test_dayuse_winter_month_uses_japan_date(string $date, bool $allowed): void
+    {
+        $this->travelTo(Carbon::parse($date.' 08:00:00', 'Asia/Tokyo'));
+        DayUseSetting::current()->update(['winter_start_month' => 12, 'winter_end_month' => 3]);
+        $user = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, function ($mock) use ($allowed) {
+            $expectation = $mock->shouldReceive('createDayUseReservationEvent');
+            $allowed ? $expectation->once() : $expectation->never();
+        });
+
+        $response = $this->actingAs($user, 'dayuse')->post('/dayuse/reservations', [
+            'plan' => 'morning', 'termsAccepted' => true,
+        ]);
+        if ($allowed) {
+            $response->assertRedirect('/dayuse/mypage')->assertSessionHasNoErrors();
+        } else {
+            $response->assertSessionHasErrors(['plan' => '冬季休業期間のため予約できません。']);
+        }
+    }
+
+    public static function dayuseWinterBoundaryCases(): array
+    {
+        return [
+            'winter begins' => ['2026-12-01', false],
+            'winter ends' => ['2027-04-01', true],
+        ];
     }
 
     public function test_dayuse_reservation_blocks_lodging_reservation_on_same_date(): void
@@ -1958,34 +2020,113 @@ class MemberPortalTest extends TestCase
 
     public function test_cancelled_morning_reservation_reopens_only_afternoon_before_thirteen(): void
     {
+        $this->travelTo(Carbon::parse('2026-10-23 08:30:00', 'Asia/Tokyo'));
         DayUseSetting::current()->update([
             'winter_start_month' => 1,
             'winter_end_month' => 3,
         ]);
         $user = User::factory()->create(['status' => 'active']);
-        Carbon::setTestNow(today()->setTime(11, 0));
+        $this->mock(GoogleCalendarSyncService::class, function ($mock) {
+            $mock->shouldReceive('createDayUseReservationEvent')->twice();
+            $mock->shouldReceive('deleteDayUseReservationEvent')->once();
+        });
 
-        try {
-            $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'morning', 'termsAccepted' => true])
-                ->assertRedirect('/dayuse/mypage');
+        $this->actingAs($user, 'dayuse')
+            ->post('/dayuse/reservations', ['plan' => 'morning', 'termsAccepted' => true])
+            ->assertRedirect('/dayuse/mypage')->assertSessionHasNoErrors();
 
-            $morning = DayUseReservation::firstOrFail();
-            $this->actingAs($user, 'dayuse')
-                ->delete("/dayuse/reservations/{$morning->id}")
-                ->assertRedirect('/dayuse/mypage');
+        $morning = DayUseReservation::firstOrFail();
+        $this->assertSame('2026-10-23', $morning->use_date->toDateString());
+        $this->get('/dayuse')->assertInertia(fn (Assert $page) => $page->where('dayUseIsBooked', true));
+        $this->actingAs($user, 'dayuse')
+            ->delete("/dayuse/reservations/{$morning->id}")
+            ->assertRedirect('/dayuse/mypage');
 
-            $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'full_day', 'termsAccepted' => true])
-                ->assertSessionHasErrors('plan');
+        $this->get('/dayuse')->assertInertia(fn (Assert $page) => $page->where('dayUseAfternoonOnly', true));
+        $this->actingAs($user, 'dayuse')
+            ->post('/dayuse/reservations', ['plan' => 'full_day', 'termsAccepted' => true])
+            ->assertSessionHasErrors(['plan' => '午前予約のキャンセル後は午後プランのみ予約できます。']);
 
-            $this->actingAs($user, 'dayuse')
-                ->post('/dayuse/reservations', ['plan' => 'afternoon', 'termsAccepted' => true])
-                ->assertRedirect('/dayuse/mypage')
-                ->assertSessionHasNoErrors();
-        } finally {
-            Carbon::setTestNow();
-        }
+        $this->travel(45)->minutes();
+        $this->actingAs($user, 'dayuse')
+            ->post('/dayuse/reservations', ['plan' => 'afternoon', 'termsAccepted' => true])
+            ->assertRedirect('/dayuse/mypage')
+            ->assertSessionHasNoErrors();
+        $this->assertSame('2026-10-23', DayUseReservation::where('plan', 'afternoon')->firstOrFail()->use_date->toDateString());
+    }
+
+    #[DataProvider('dayuseCancellationTimes')]
+    public function test_dayuse_cancellation_message_and_page_use_japan_time(
+        string $time,
+        string $message,
+        bool $afternoonOnly,
+    ): void {
+        $this->travelTo(Carbon::parse('2026-10-23 '.$time, 'Asia/Tokyo'));
+        $user = User::factory()->create(['status' => 'active']);
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-JAPAN-TIME',
+            'user_id' => $user->id,
+            'guest_name' => '時間貸し会員',
+            'use_date' => '2026-10-23',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+        ]);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('deleteDayUseReservationEvent')->once());
+
+        $this->actingAs($user, 'dayuse')->delete("/dayuse/reservations/{$reservation->id}")
+            ->assertRedirect('/dayuse/mypage')->assertSessionHas('message', $message);
+        $this->get('/dayuse')->assertInertia(fn (Assert $page) => $page
+            ->where('dayUseAfternoonOnly', $afternoonOnly)
+            ->where('dayUseAfterCancellationClosed', ! $afternoonOnly));
+    }
+
+    public static function dayuseCancellationTimes(): array
+    {
+        return [
+            'before 13' => ['12:59:00', '予約をキャンセルしました。13:00前のため、午後枠を再度予約できます。', true],
+            'at 13' => ['13:00:00', '予約をキャンセルしました。本日は13:00を過ぎているため、新規予約はできません。', false],
+        ];
+    }
+
+    public function test_dayuse_respects_lodging_booking_on_japan_date_before_utc_midnight(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-23 08:30:00', 'Asia/Tokyo'));
+        DayUseSetting::current()->update(['winter_start_month' => 1, 'winter_end_month' => 3]);
+        $user = User::factory()->create(['status' => 'active']);
+        Reservation::create([
+            'reservation_code' => 'RSV-JAPAN-DATE',
+            'user_id' => $user->id,
+            'check_in' => '2026-10-23',
+            'check_out' => '2026-10-24',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+
+        $this->get('/dayuse')->assertInertia(fn (Assert $page) => $page->where('dayUseIsLodgingBooked', true));
+        $this->actingAs($user, 'dayuse')->post('/dayuse/reservations', [
+            'plan' => 'morning', 'termsAccepted' => true,
+        ])->assertSessionHasErrors(['plan' => '本日は既に予約が入っているため、時間貸しを予約できません。']);
+    }
+
+    public function test_dayuse_respects_cleaning_hold_on_japan_date_before_utc_midnight(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-29 08:30:00', 'Asia/Tokyo'));
+        DayUseSetting::current()->update(['winter_start_month' => 1, 'winter_end_month' => 3]);
+        $user = User::factory()->create(['status' => 'active']);
+        Reservation::create([
+            'reservation_code' => 'RSV-JAPAN-CLEANING',
+            'user_id' => $user->id,
+            'check_in' => '2026-10-25',
+            'check_out' => '2026-10-26',
+            'guests' => 2,
+            'status' => 'pending',
+            'hold_expires_at' => now()->addMinutes(30),
+        ]);
+
+        $this->get('/dayuse')->assertInertia(fn (Assert $page) => $page->where('dayUseIsLodgingBooked', true));
+        $this->actingAs($user, 'dayuse')->post('/dayuse/reservations', [
+            'plan' => 'morning', 'termsAccepted' => true,
+        ])->assertSessionHasErrors(['plan' => '本日は既に予約が入っているため、時間貸しを予約できません。']);
     }
 
     public function test_dayuse_withdrawal_disables_lodging_and_dayuse_login(): void

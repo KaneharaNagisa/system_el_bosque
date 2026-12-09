@@ -23,30 +23,31 @@ class DayUseReservationController extends Controller
         ], [
             'termsAccepted.accepted' => '時間貸し利用規約に同意してください。',
         ]);
-        $useDate = today()->toDateString();
-        $setting = DayUseSetting::current();
         $japanNow = now('Asia/Tokyo');
+        $japanToday = $japanNow->copy()->startOfDay();
+        $useDate = $japanToday->toDateString();
+        $setting = DayUseSetting::current();
 
-        if ($setting->isWinterMonth(today()->month)) {
+        if ($setting->isWinterMonth($japanToday->month)) {
             throw ValidationException::withMessages([
                 'plan' => '冬季休業期間のため予約できません。',
             ]);
         }
 
-        if ($japanNow->gte(today('Asia/Tokyo')->setTime(13, 0))) {
+        if ($japanNow->gte($japanToday->copy()->setTime(13, 0))) {
             throw ValidationException::withMessages([
                 'plan' => '午後13:00を過ぎているため、本日の時間貸し予約はできません。',
             ]);
         }
 
         if (in_array($validated['plan'], ['morning', 'full_day'], true)
-            && $japanNow->gte(today('Asia/Tokyo')->setTime(9, 0))) {
+            && $japanNow->gte($japanToday->copy()->setTime(9, 0))) {
             throw ValidationException::withMessages([
                 'plan' => '午前9:00を過ぎているため、午前・1日プランは予約できません。',
             ]);
         }
 
-        $reservation = DB::transaction(function () use ($request, $validated, $useDate) {
+        $reservation = DB::transaction(function () use ($request, $validated, $useDate, $japanToday, $japanNow) {
             Reservation::lockBooking();
             DayUseReservation::query()->lockForUpdate()->get();
             Reservation::query()->lockForUpdate()->get();
@@ -72,7 +73,7 @@ class DayUseReservationController extends Controller
                 ->where('status', 'confirmed')
                 ->exists();
 
-            if ($hasLodgingReservation || Reservation::hasCleaningHoldBetween(today(), today()) || $hasDayUseReservation) {
+            if ($hasLodgingReservation || Reservation::hasCleaningHoldBetween($japanToday, $japanToday) || $hasDayUseReservation) {
                 throw ValidationException::withMessages([
                     'plan' => '本日は既に予約が入っているため、時間貸しを予約できません。',
                 ]);
@@ -89,7 +90,7 @@ class DayUseReservationController extends Controller
                 ->where('status', 'cancelled')
                 ->exists();
 
-            if ($hasCancelledToday && now('Asia/Tokyo')->gte(today('Asia/Tokyo')->setTime(13, 0))) {
+            if ($hasCancelledToday && $japanNow->gte($japanToday->copy()->setTime(13, 0))) {
                 throw ValidationException::withMessages([
                     'plan' => '午後13:00を過ぎているため、本日の予約はできません。',
                 ]);
@@ -143,9 +144,11 @@ class DayUseReservationController extends Controller
 
         $reservation->update(['status' => 'cancelled']);
 
+        $japanNow = now('Asia/Tokyo');
+        $closingTime = $japanNow->copy()->setTime(13, 0);
         $message = match (true) {
-            $reservation->plan === 'morning' && now()->lt(today()->setTime(13, 0)) => '予約をキャンセルしました。13:00前のため、午後枠を再度予約できます。',
-            now()->gte(today()->setTime(13, 0)) => '予約をキャンセルしました。本日は13:00を過ぎているため、新規予約はできません。',
+            $reservation->plan === 'morning' && $japanNow->lt($closingTime) => '予約をキャンセルしました。13:00前のため、午後枠を再度予約できます。',
+            $japanNow->gte($closingTime) => '予約をキャンセルしました。本日は13:00を過ぎているため、新規予約はできません。',
             default => '予約をキャンセルしました。時間貸しトップで最新の空き枠をご確認ください。',
         };
 

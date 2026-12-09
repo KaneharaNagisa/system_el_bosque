@@ -150,6 +150,7 @@ export function DayUseReservation() {
         },
     }[reservationPlan];
     const dateLabel = new Intl.DateTimeFormat("ja-JP", {
+        timeZone: "Asia/Tokyo",
         year: "numeric",
         month: "long",
         day: "numeric",

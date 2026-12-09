@@ -69,13 +69,16 @@ export function DayUse() {
     const today = new Date();
     const japanTimeParts = new Intl.DateTimeFormat("ja-JP", {
         timeZone: "Asia/Tokyo",
+        month: "numeric",
         hour: "2-digit",
         hour12: false,
     }).formatToParts(today);
     const japanHour = Number(
         japanTimeParts.find((part) => part.type === "hour")?.value ?? "0",
     );
-    const month = today.getMonth() + 1;
+    const month = Number(
+        japanTimeParts.find((part) => part.type === "month")?.value,
+    );
     const winterStartMonth = dayUseSetting?.winterStartMonth ?? 12;
     const winterEndMonth = dayUseSetting?.winterEndMonth ?? 3;
     const isWinter =
@@ -87,6 +90,7 @@ export function DayUse() {
     const winterPeriodLabel = `${winterStartMonth}月〜${winterEndMonth}月`;
     const businessPeriodLabel = `${businessStartMonth}月〜${businessEndMonth}月`;
     const dateLabel = new Intl.DateTimeFormat("ja-JP", {
+        timeZone: "Asia/Tokyo",
         year: "numeric",
         month: "long",
         day: "numeric",

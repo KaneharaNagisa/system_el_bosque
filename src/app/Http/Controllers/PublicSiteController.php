@@ -45,6 +45,9 @@ class PublicSiteController extends Controller
         $images = ImageAsset::query()->get()->keyBy('key');
 
         $maintenance = $this->getMaintenance($page);
+        $japanNow = now('Asia/Tokyo');
+        $japanToday = $japanNow->copy()->startOfDay();
+        $japanDate = $japanToday->toDateString();
 
         return Inertia::render('Public/Page', [
             'page' => $page,
@@ -61,26 +64,26 @@ class PublicSiteController extends Controller
             'pricingSetting' => $usesPricing ? PricingSetting::current()->toFrontend() : null,
             'dayUseIsLodgingBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && Reservation::query()
                 ->blocking()
-                ->whereDate('check_in', '<=', today())
-                ->whereDate('check_out', '>=', today())
+                ->whereDate('check_in', '<=', $japanDate)
+                ->whereDate('check_out', '>=', $japanDate)
                 ->exists() || (in_array($page, ['dayuse', 'dayuse-reservation'], true)
-                    && Reservation::hasCleaningHoldBetween(today(), today())),
+                    && Reservation::hasCleaningHoldBetween($japanToday, $japanToday)),
             'dayUseIsBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && DayUseReservation::query()
                 ->where('status', 'confirmed')
-                ->whereDate('use_date', today())
+                ->whereDate('use_date', $japanDate)
                 ->exists(),
             'dayUseAfternoonOnly' => in_array($page, ['dayuse', 'dayuse-reservation'], true)
-                && now()->lt(today()->setTime(13, 0))
+                && $japanNow->lt($japanToday->copy()->setTime(13, 0))
                 && DayUseReservation::query()
                     ->where('status', 'cancelled')
                     ->where('plan', 'morning')
-                    ->whereDate('use_date', today())
+                    ->whereDate('use_date', $japanDate)
                     ->exists(),
             'dayUseAfterCancellationClosed' => in_array($page, ['dayuse', 'dayuse-reservation'], true)
-                && now()->gte(today()->setTime(13, 0))
+                && $japanNow->gte($japanToday->copy()->setTime(13, 0))
                 && DayUseReservation::query()
                     ->where('status', 'cancelled')
-                    ->whereDate('use_date', today())
+                    ->whereDate('use_date', $japanDate)
                     ->exists(),
             'dayUseSetting' => in_array($page, ['dayuse', 'dayuse-reservation'], true)
                 ? DayUseSetting::current()->toFrontend()
