@@ -79,11 +79,13 @@ interface BookedInfo {
 interface Props {
     availabilities: Record<string, DayStatus>;
     bookedReservations: Record<string, BookedInfo>;
+    syncPeriod: { start: string; end: string };
 }
 
 export default function Availability({
     availabilities,
     bookedReservations,
+    syncPeriod,
 }: Props) {
     const { flash, dayUseEnabled } = usePage<SharedProps & {
         flash?: { message?: string; warning?: string };
@@ -93,10 +95,7 @@ export default function Availability({
         new Date(today.getFullYear(), today.getMonth(), 1),
     );
     const [overrides, setOverrides] = useState<Record<string, DayStatus>>({});
-    const [bookablePeriod, setBookablePeriod] = useState({
-        start: "2026-03-01",
-        end: "2026-12-31",
-    });
+    const [bookablePeriod, setBookablePeriod] = useState(syncPeriod);
     const [modalInfo, setModalInfo] = useState<BookedInfo | null>(null);
     const [cancelConfirm, setCancelConfirm] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);

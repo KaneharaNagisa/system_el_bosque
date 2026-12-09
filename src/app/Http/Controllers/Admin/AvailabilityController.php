@@ -18,7 +18,7 @@ use Throwable;
 
 class AvailabilityController extends Controller
 {
-    public function index(): Response
+    public function index(GoogleCalendarSyncService $calendar): Response
     {
         $availabilities = Availability::orderBy('date')
             ->get()
@@ -71,9 +71,15 @@ class AvailabilityController extends Controller
                 ];
             });
 
+        [$start, $end] = $calendar->defaultSyncPeriod();
+
         return Inertia::render('Admin/Availability', [
             'availabilities' => $availabilities,
             'bookedReservations' => $bookedReservations,
+            'syncPeriod' => [
+                'start' => $start->toDateString(),
+                'end' => $end->toDateString(),
+            ],
         ]);
     }
 
@@ -106,10 +112,11 @@ class AvailabilityController extends Controller
             'end' => ['required', 'date', 'after_or_equal:start'],
         ]);
 
+        $timezone = config('services.google_calendar.timezone') ?: 'Asia/Tokyo';
         try {
             $count = $calendar->sync(
-                CarbonImmutable::parse($validated['start']),
-                CarbonImmutable::parse($validated['end']),
+                CarbonImmutable::parse($validated['start'], $timezone),
+                CarbonImmutable::parse($validated['end'], $timezone),
             );
 
             $conflictedDates = $calendar->lastConflictDates();

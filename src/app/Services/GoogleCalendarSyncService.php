@@ -22,6 +22,15 @@ class GoogleCalendarSyncService
 
     private array $lastConflictDates = [];
 
+    /** @return array{CarbonImmutable, CarbonImmutable} */
+    public function defaultSyncPeriod(): array
+    {
+        $timezone = config('services.google_calendar.timezone') ?: 'Asia/Tokyo';
+        $start = CarbonImmutable::today($timezone)->startOfMonth();
+
+        return [$start, $start->addMonths(6)->endOfMonth()];
+    }
+
     public function sync(CarbonImmutable $start, CarbonImmutable $end): int
     {
         if ($end->isBefore($start)) {
@@ -114,13 +123,18 @@ class GoogleCalendarSyncService
             return;
         }
 
+        $request = $this->calendarRequest();
+        $existingEventId = $this->findReservationEventId($reservation, $request);
+        if ($existingEventId) {
+            $reservation->update(['google_calendar_event_id' => $existingEventId]);
+
+            return;
+        }
+
         $reservation->loadMissing('user');
         $timezone = config('services.google_calendar.timezone') ?: 'Asia/Tokyo';
         $guestName = $reservation->user?->name ?: $reservation->user?->email ?: '会員';
-        $eventId = 'elb'.hash('sha256', $reservation->reservation_code);
-        $request = $this->calendarRequest();
-        $response = $request->post($this->eventsUrl(), [
-            'id' => $eventId,
+        $eventData = [
             'summary' => 'エルボスケ予約',
             'description' => "予約番号: {$reservation->reservation_code}\n利用者: {$guestName}",
             'start' => [
@@ -134,23 +148,38 @@ class GoogleCalendarSyncService
             'extendedProperties' => [
                 'private' => ['reservation_code' => $reservation->reservation_code],
             ],
-        ]);
-        if ($response->status() === 409) {
-            $event = $request->get($this->eventsUrl().'/'.rawurlencode($eventId))->throw()->json();
-            if (($event['id'] ?? null) !== $eventId
-                || ($event['extendedProperties']['private']['reservation_code'] ?? null) !== $reservation->reservation_code
-                || ($event['status'] ?? null) === 'cancelled') {
-                throw new RuntimeException('Googleカレンダーの既存予定と予約番号が一致しません。');
+        ];
+
+        // Deleted events can retain their IDs; deterministic alternatives keep retries idempotent.
+        for ($attempt = 0; $attempt < 100; $attempt++) {
+            $idInput = $attempt === 0 ? $reservation->reservation_code : $reservation->reservation_code.':'.$attempt;
+            $eventId = 'elb'.hash('sha256', $idInput);
+            $response = $request->post($this->eventsUrl(), ['id' => $eventId] + $eventData);
+            if ($response->status() === 409) {
+                $event = $request->get($this->eventsUrl().'/'.rawurlencode($eventId))->throw()->json();
+                if (($event['id'] ?? null) !== $eventId) {
+                    throw new RuntimeException('Googleカレンダーの既存予定と予約番号が一致しません。');
+                }
+                if (($event['status'] ?? null) === 'cancelled') {
+                    continue;
+                }
+                if (($event['extendedProperties']['private']['reservation_code'] ?? null) !== $reservation->reservation_code) {
+                    throw new RuntimeException('Googleカレンダーの既存予定と予約番号が一致しません。');
+                }
+            } else {
+                $event = $response->throw()->json();
             }
-        } else {
-            $event = $response->throw()->json();
+
+            if (empty($event['id'])) {
+                throw new RuntimeException('Google Calendarの予約予定IDを取得できませんでした。');
+            }
+
+            $reservation->update(['google_calendar_event_id' => $event['id']]);
+
+            return;
         }
 
-        if (empty($event['id'])) {
-            throw new RuntimeException('Google Calendarの予約予定IDを取得できませんでした。');
-        }
-
-        $reservation->update(['google_calendar_event_id' => $event['id']]);
+        throw new RuntimeException('Googleカレンダーに予約予定を登録できませんでした。');
     }
 
     private function retryMissingReservationEvents(CarbonImmutable $start, CarbonImmutable $end): int
@@ -172,12 +201,7 @@ class GoogleCalendarSyncService
                         return;
                     }
 
-                    $existingEventId = $this->findReservationEventId($reservation);
-                    if ($existingEventId) {
-                        $reservation->update(['google_calendar_event_id' => $existingEventId]);
-                    } else {
-                        $this->createReservationEvent($reservation);
-                    }
+                    $this->createReservationEvent($reservation);
                 });
             } catch (Throwable $exception) {
                 report($exception);
@@ -188,9 +212,8 @@ class GoogleCalendarSyncService
         return $failed;
     }
 
-    private function findReservationEventId(Reservation $reservation): ?string
+    private function findReservationEventId(Reservation $reservation, PendingRequest $request): ?string
     {
-        $request = $this->calendarRequest();
         $pageToken = null;
         $eventIds = [];
 

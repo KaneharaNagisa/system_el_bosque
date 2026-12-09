@@ -2,7 +2,6 @@
 
 use App\Services\GoogleCalendarSyncService;
 use App\Models\Reservation;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -12,8 +11,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('calendar:sync-google', function (GoogleCalendarSyncService $calendar) {
-    $start = CarbonImmutable::today();
-    $end = $start->addDays(config('services.google_calendar.sync_days'));
+    [$start, $end] = $calendar->defaultSyncPeriod();
     $count = $calendar->sync($start, $end);
 
     $this->info("Google Calendar synced: {$count} blocked dates found.");
