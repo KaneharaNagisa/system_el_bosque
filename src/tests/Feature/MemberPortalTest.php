@@ -627,6 +627,38 @@ class MemberPortalTest extends TestCase
         $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-25')->value('status'));
     }
 
+    public function test_admin_can_register_a_multi_night_reservation_including_weekdays(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01'));
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('createReservationEvent')->once());
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id,
+            'check_in' => '2026-12-13',
+            'check_out' => '2026-12-18',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+            'payment' => 'unpaid',
+            'pet_fee' => 0,
+            'support_fee_amount' => 0,
+            'transfer_surcharge' => 0,
+            'experiences_total' => 0,
+            'deposit' => 10000,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue(Reservation::query()
+            ->whereDate('check_in', '2026-12-13')
+            ->whereDate('check_out', '2026-12-18')
+            ->where('status', 'confirmed')
+            ->exists());
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-12-19')->value('status'));
+    }
+
     public function test_admin_reservation_cannot_start_on_a_cleaning_date(): void
     {
         $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);

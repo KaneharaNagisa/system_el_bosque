@@ -766,6 +766,7 @@ export default function Reservations({
     // 新規予約モーダル
     const [isNewOpen, setIsNewOpen] = useState(false);
     const [newForm, setNewForm] = useState<NewForm>(emptyNewForm);
+    const [newFormError, setNewFormError] = useState("");
     const [memberQuery, setMemberQuery] = useState("");
     const [showMemberDrop, setShowMemberDrop] = useState(false);
     const memberSearchRef = useRef<HTMLDivElement>(null);
@@ -950,8 +951,10 @@ export default function Reservations({
     };
 
     // 新規フォーム変更
-    const setF = <K extends keyof NewForm>(key: K, val: NewForm[K]) =>
+    const setF = <K extends keyof NewForm>(key: K, val: NewForm[K]) => {
+        setNewFormError("");
         setNewForm((f) => ({ ...f, [key]: val }));
+    };
 
     const toggleExp = (label: string) =>
         setNewForm((f) => ({
@@ -1060,6 +1063,10 @@ export default function Reservations({
         const actualExperiences = optionsDisabledByRule
             ? []
             : newForm.experiences;
+        const removeExceptionListener = router.on("exception", () => {
+            setNewFormError("通信エラーが発生しました。再度お試しください。");
+            return false;
+        });
         router.post(
             "/admin/reservations",
             {
@@ -1097,9 +1104,16 @@ export default function Reservations({
                 total: calc.total + newForm.adjustment,
             },
             {
+                onStart: () => setNewFormError(""),
+                onFinish: () => removeExceptionListener(),
+                onError: (errors: Record<string, string>) =>
+                    setNewFormError(
+                        Object.values(errors)[0] ?? "予約を登録できませんでした。",
+                    ),
                 onSuccess: () => {
                     setIsNewOpen(false);
                     setNewForm(emptyNewForm);
+                    setNewFormError("");
                     setMemberQuery("");
                 },
             },
@@ -1131,6 +1145,7 @@ export default function Reservations({
                             <button
                                 onClick={() => {
                                     setNewForm(emptyNewForm);
+                                    setNewFormError("");
                                     setMemberQuery("");
                                     setShowMemberDrop(false);
                                     setIsNewOpen(true);
@@ -2396,6 +2411,7 @@ export default function Reservations({
                         className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto"
                         onClick={() => {
                             setIsNewOpen(false);
+                            setNewFormError("");
                             setMemberQuery("");
                             setShowMemberDrop(false);
                         }}
@@ -2590,16 +2606,25 @@ export default function Reservations({
                                         <AdminDateRangePicker
                                             checkIn={newForm.checkIn}
                                             checkOut={newForm.checkOut}
-                                            onChange={(ci, co) =>
+                                            onChange={(ci, co) => {
+                                                setNewFormError("");
                                                 setNewForm((f) => ({
                                                     ...f,
                                                     checkIn: ci,
                                                     checkOut: co,
-                                                }))
-                                            }
+                                                }));
+                                            }}
                                             availabilities={availabilities}
                                             bookedDates={bookedDates}
                                         />
+                                        {newFormError && (
+                                            <p
+                                                role="alert"
+                                                className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+                                            >
+                                                {newFormError}
+                                            </p>
+                                        )}
                                         {newForm.checkIn && (
                                             <p className="text-xs text-gray-500 mt-1.5">
                                                 料金区分:{" "}
