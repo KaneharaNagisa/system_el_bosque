@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\RegistrationConfirmationMail;
-use App\Models\Availability;
 use App\Models\Admin;
+use App\Models\Availability;
 use App\Models\Billing;
 use App\Models\DayUseReservation;
 use App\Models\DayUseSetting;
@@ -366,6 +366,67 @@ class MemberPortalTest extends TestCase
         $this->assertSame('confirmed', $reservation->fresh()->status);
     }
 
+    public function test_confirmed_member_reservation_marks_the_following_weekend_for_cleaning(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-01'));
+        $user = User::factory()->create(['status' => 'active']);
+        Availability::create(['date' => '2026-10-22', 'status' => 'available']);
+        Availability::create(['date' => '2026-10-24', 'status' => 'available']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('createReservationEvent')->once());
+
+        $this->actingAs($user)->post('/reservations', [
+            'checkin' => '2026-10-22',
+            'checkout' => '2026-10-23',
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'no',
+            'experiences' => [],
+        ])->assertSessionHasNoErrors();
+
+        $reservation = Reservation::firstOrFail();
+        $this->actingAs($user)->patch("/reservations/{$reservation->id}/confirm", [
+            'hold_token' => $reservation->hold_token,
+        ])->assertRedirect('/reservation/complete')->assertSessionHasNoErrors();
+
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-24')->value('status'));
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-25')->value('status'));
+        $this->assertFalse(Availability::query()->whereDate('date', '2026-10-26')->exists());
+
+        $anotherUser = User::factory()->create(['status' => 'active']);
+        $this->actingAs($anotherUser)->post('/reservations', [
+            'checkin' => '2026-10-24',
+            'checkout' => '2026-10-25',
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'no',
+            'experiences' => [],
+        ])->assertSessionHasErrors('checkin');
+    }
+
+    public function test_confirmed_member_reservation_marks_a_monday_holiday_for_cleaning(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-01'));
+        $user = User::factory()->create(['status' => 'active']);
+        Availability::create(['date' => '2026-10-10', 'status' => 'available']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('createReservationEvent')->once());
+
+        $this->actingAs($user)->post('/reservations', [
+            'checkin' => '2026-10-10',
+            'checkout' => '2026-10-11',
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'no',
+            'experiences' => [],
+        ])->assertSessionHasNoErrors();
+
+        $reservation = Reservation::firstOrFail();
+        $this->actingAs($user)->patch("/reservations/{$reservation->id}/confirm", [
+            'hold_token' => $reservation->hold_token,
+        ])->assertRedirect('/reservation/complete')->assertSessionHasNoErrors();
+
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-12')->value('status'));
+    }
+
     public function test_member_reservation_allows_default_available_dates_without_availability_rows(): void
     {
         $this->travelTo(Carbon::parse('2026-10-01'));
@@ -538,6 +599,94 @@ class MemberPortalTest extends TestCase
         $this->assertSame('pending', $hold->fresh()->status);
         $this->assertNull($hold->fresh()->hold_expires_at);
         $this->assertTrue(Reservation::blocking()->whereKey($hold->id)->exists());
+    }
+
+    public function test_admin_confirmed_reservation_marks_the_day_after_checkout_for_cleaning(): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock->shouldReceive('createReservationEvent')->once());
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id,
+            'check_in' => '2026-10-23',
+            'check_out' => '2026-10-24',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+            'payment' => 'unpaid',
+            'pet_fee' => 0,
+            'support_fee_amount' => 0,
+            'transfer_surcharge' => 0,
+            'experiences_total' => 0,
+            'deposit' => 10000,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-25')->value('status'));
+    }
+
+    public function test_admin_reservation_cannot_start_on_a_cleaning_date(): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        Availability::create(['date' => '2026-10-24', 'status' => 'cleaning']);
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id,
+            'check_in' => '2026-10-24',
+            'check_out' => '2026-10-25',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+            'payment' => 'unpaid',
+            'pet_fee' => 0,
+            'support_fee_amount' => 0,
+            'transfer_surcharge' => 0,
+            'experiences_total' => 0,
+            'deposit' => 10000,
+        ])->assertSessionHasErrors('check_in');
+
+        $this->assertSame(0, Reservation::count());
+    }
+
+    public function test_admin_reservation_cannot_schedule_cleaning_on_another_reservation(): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        Reservation::create([
+            'reservation_code' => 'RSV-EXISTING1',
+            'user_id' => $member->id,
+            'check_in' => '2026-10-25',
+            'check_out' => '2026-10-26',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+        ]);
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id,
+            'check_in' => '2026-10-23',
+            'check_out' => '2026-10-24',
+            'guests' => 2,
+            'has_pet' => 'none',
+            'support_fee' => false,
+            'experiences' => [],
+            'status' => 'confirmed',
+            'payment' => 'unpaid',
+            'pet_fee' => 0,
+            'support_fee_amount' => 0,
+            'transfer_surcharge' => 0,
+            'experiences_total' => 0,
+            'deposit' => 10000,
+        ])->assertSessionHasErrors('check_out');
+
+        $this->assertSame(1, Reservation::count());
     }
 
     public function test_reservation_page_marks_existing_member_reservations_as_booked(): void

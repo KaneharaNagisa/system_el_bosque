@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\GoogleCalendarSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -189,6 +190,18 @@ class ReservationController extends Controller
                 ]);
             }
 
+            $hasCleaningDate = Availability::query()
+                ->where('status', 'cleaning')
+                ->whereDate('date', '>=', $request->check_in)
+                ->whereDate('date', '<', $request->check_out)
+                ->exists();
+
+            if ($hasCleaningDate) {
+                throw ValidationException::withMessages([
+                    'check_in' => '選択された日程に清掃準備中の日が含まれているため予約できません。',
+                ]);
+            }
+
             $hasDayUseOverlap = DayUseReservation::query()
                 ->where('status', 'confirmed')
                 ->whereDate('use_date', '>=', $request->check_in)
@@ -201,7 +214,26 @@ class ReservationController extends Controller
                 ]);
             }
 
-            return Reservation::create([
+            $checkoutNextDay = Carbon::parse($request->check_out)->addDay();
+            if ($request->status === 'confirmed') {
+                $hasCleaningDateConflict = Reservation::query()
+                    ->blocking()
+                    ->whereDate('check_in', '<=', $checkoutNextDay)
+                    ->whereDate('check_out', '>', $checkoutNextDay)
+                    ->exists();
+                $hasDayUseCleaningConflict = DayUseReservation::query()
+                    ->where('status', 'confirmed')
+                    ->whereDate('use_date', $checkoutNextDay)
+                    ->exists();
+
+                if ($hasCleaningDateConflict || $hasDayUseCleaningConflict) {
+                    throw ValidationException::withMessages([
+                        'check_out' => 'チェックアウト翌日の清掃日に別の予約が入っているため、予約できません。',
+                    ]);
+                }
+            }
+
+            $reservation = Reservation::create([
                 'reservation_code' => 'RSV-'.strtoupper(Str::random(8)),
                 'user_id' => $request->member_db_id,
                 'check_in' => $request->check_in,
@@ -214,6 +246,12 @@ class ReservationController extends Controller
                 'status' => $request->status,
                 'note' => $request->note,
             ]);
+
+            if ($request->status === 'confirmed') {
+                Availability::markCleaning($checkoutNextDay);
+            }
+
+            return $reservation;
         });
 
         $pricingSetting = PricingSetting::current();

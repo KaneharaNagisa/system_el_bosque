@@ -179,6 +179,7 @@ class MemberReservationController extends Controller
             abort_unless(today()->diffInDays($reservation->check_in, false) >= 7, 422, 'キャンセル期限を過ぎています。');
             app(GoogleCalendarSyncService::class)->deleteReservationEvent($reservation);
             $reservation->update(['status' => 'cancelled', 'hold_expires_at' => null, 'hold_token' => null]);
+
             return true;
         });
 
@@ -196,21 +197,29 @@ class MemberReservationController extends Controller
 
         DB::transaction(function () use ($reservation, $validated) {
             Reservation::lockBooking();
+            Availability::query()->lockForUpdate()->get();
+            DayUseReservation::query()->lockForUpdate()->get();
+            Reservation::query()->lockForUpdate()->get();
             $reservation->refresh();
             $availabilityByDate = Availability::query()
                 ->whereDate('date', '>=', $reservation->check_in)
                 ->whereDate('date', '<', $reservation->check_out)
                 ->get()
                 ->keyBy(fn (Availability $availability) => $availability->date->toDateString());
+            $cleaningDates = $this->cleaningDatesAfterCheckout($reservation->check_out);
             if ($reservation->status !== 'pending' || ! $reservation->hold_expires_at || $reservation->hold_expires_at->lte(now())
                 || $reservation->hold_token !== $validated['hold_token']
                 || ! $this->hasAvailableNights($reservation->check_in, $reservation->check_out, $availabilityByDate)
-                || $this->hasConflictingReservation($reservation->check_in, $reservation->check_out, $reservation)) {
+                || $this->hasConflictingReservation($reservation->check_in, $reservation->check_out, $reservation)
+                || $this->hasConflictingCleaningDate($cleaningDates, $reservation)) {
                 throw ValidationException::withMessages([
                     'reservation' => '保留期限が切れたか、予約できない日程です。日程選択からやり直してください。',
                 ]);
             }
             $reservation->update(['status' => 'confirmed', 'hold_expires_at' => null, 'hold_token' => null]);
+            foreach ($cleaningDates as $date) {
+                Availability::markCleaning($date);
+            }
             try {
                 app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
             } catch (Throwable $exception) {
@@ -250,6 +259,65 @@ class MemberReservationController extends Controller
             ->whereDate('use_date', '>=', $checkin)
             ->whereDate('use_date', '<', $checkout)
             ->exists();
+    }
+
+    /**
+     * @return array<int, Carbon>
+     */
+    private function cleaningDatesAfterCheckout(Carbon $checkout): array
+    {
+        $date = $checkout->copy()->addDay();
+        $holidays = Yasumi::create('Japan', $date->year, 'ja_JP');
+
+        while (! $date->isSaturday() && ! $date->isSunday()) {
+            if ($date->isMonday() && $holidays->isHoliday($date)) {
+                return [$date];
+            }
+
+            $date->addDay();
+            if ($date->year !== $holidays->getYear()) {
+                $holidays = Yasumi::create('Japan', $date->year, 'ja_JP');
+            }
+        }
+
+        $cleaningDates = [];
+        while ($date->isSaturday() || $date->isSunday()) {
+            $cleaningDates[] = $date->copy();
+            $date->addDay();
+            if ($date->year !== $holidays->getYear()) {
+                $holidays = Yasumi::create('Japan', $date->year, 'ja_JP');
+            }
+        }
+
+        if ($date->isMonday() && $holidays->isHoliday($date)) {
+            $cleaningDates[] = $date;
+        }
+
+        return $cleaningDates;
+    }
+
+    /**
+     * @param  array<int, Carbon>  $dates
+     */
+    private function hasConflictingCleaningDate(array $dates, Reservation $allowedReservation): bool
+    {
+        foreach ($dates as $date) {
+            $hasLodgingConflict = Reservation::query()
+                ->blocking()
+                ->whereKeyNot($allowedReservation->id)
+                ->whereDate('check_in', '<=', $date)
+                ->whereDate('check_out', '>', $date)
+                ->exists();
+
+            if ($hasLodgingConflict || DayUseReservation::query()
+                ->where('status', 'confirmed')
+                ->whereDate('use_date', $date)
+                ->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function hasAvailableNights(Carbon $checkin, Carbon $checkout, $availabilityByDate): bool
