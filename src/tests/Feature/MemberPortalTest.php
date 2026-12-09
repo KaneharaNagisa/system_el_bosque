@@ -820,6 +820,49 @@ class MemberPortalTest extends TestCase
         $this->assertSame('cleaning', Availability::query()->whereDate('date', '2026-10-25')->value('status'));
     }
 
+    public function test_admin_reservation_succeeds_when_google_event_creation_fails(): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $member = User::factory()->create(['status' => 'active']);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock
+            ->shouldReceive('createReservationEvent')->once()->andThrow(new RuntimeException('Google Calendar unavailable')));
+
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/reservations', [
+            'member_db_id' => $member->id, 'check_in' => '2027-10-22', 'check_out' => '2027-10-23',
+            'guests' => 2, 'has_pet' => 'none', 'support_fee' => false, 'experiences' => [],
+            'status' => 'confirmed', 'payment' => 'unpaid', 'pet_fee' => 0,
+            'support_fee_amount' => 0, 'transfer_surcharge' => 0, 'experiences_total' => 0, 'deposit' => 10000,
+        ])->assertSessionHasNoErrors()->assertSessionHas('message', '予約を登録しました');
+
+        $reservation = Reservation::firstOrFail();
+        $this->assertSame('confirmed', $reservation->status);
+        $this->assertNull($reservation->google_calendar_event_id);
+        $this->assertNotNull($reservation->billing);
+        $this->assertSame('cleaning', Availability::whereDate('date', '2027-10-24')->value('status'));
+    }
+
+    public function test_admin_can_confirm_a_reservation_when_google_event_creation_fails(): void
+    {
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-ADMIN-RETRY',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => '2027-10-22',
+            'check_out' => '2027-10-23',
+            'guests' => 2,
+            'status' => 'cancelled',
+        ]);
+        $this->mock(GoogleCalendarSyncService::class, fn ($mock) => $mock
+            ->shouldReceive('createReservationEvent')->once()->andThrow(new RuntimeException('Google Calendar unavailable')));
+
+        $this->withSession(['admin_user' => $admin->id])
+            ->patch("/admin/reservations/{$reservation->id}", ['status' => 'confirmed'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('confirmed', $reservation->fresh()->status);
+        $this->assertNull($reservation->fresh()->google_calendar_event_id);
+    }
+
     public function test_admin_can_register_a_multi_night_reservation_including_weekdays(): void
     {
         $this->travelTo(Carbon::parse('2026-12-01'));

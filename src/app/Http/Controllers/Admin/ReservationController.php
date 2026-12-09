@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class ReservationController extends Controller
 {
@@ -288,7 +289,11 @@ class ReservationController extends Controller
         DB::transaction(function () use ($reservation) {
             Reservation::lockBooking();
             $reservation->refresh();
-            app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+            try {
+                app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         });
 
         return back()->with('message', '予約を登録しました');
@@ -331,7 +336,11 @@ class ReservationController extends Controller
             if (in_array($request->status, ['cancelled', 'pending'], true)) {
                 app(GoogleCalendarSyncService::class)->deleteReservationEvent($reservation);
             } else {
-                app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+                try {
+                    app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
             }
         });
 

@@ -13,11 +13,208 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Http\Client\Request;
 use Tests\TestCase;
 
 class GoogleCalendarSyncTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_sync_creates_missing_confirmed_events_only_once(): void
+    {
+        config()->set('services.google_calendar.calendar_id', 'primary');
+        $user = User::factory()->create();
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-RETRY',
+            'user_id' => $user->id,
+            'check_in' => '2026-09-20',
+            'check_out' => '2026-09-23',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+        Reservation::create([
+            'reservation_code' => 'RSV-PENDING',
+            'user_id' => $user->id,
+            'check_in' => '2026-09-25',
+            'check_out' => '2026-09-26',
+            'guests' => 2,
+            'status' => 'pending',
+        ]);
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                return Http::response(['access_token' => 'access-token']);
+            }
+            if ($request->method() === 'POST') {
+                return Http::response(['id' => $request['id']]);
+            }
+
+            return Http::response(['items' => []]);
+        });
+
+        $calendar = app(GoogleCalendarSyncService::class);
+        $start = CarbonImmutable::parse('2026-09-01');
+        $end = CarbonImmutable::parse('2026-09-30');
+        $calendar->sync($start, $end);
+        $calendar->sync($start, $end);
+
+        $this->assertSame('elb'.hash('sha256', 'RSV-RETRY'), $reservation->fresh()->google_calendar_event_id);
+        $this->assertCount(1, Http::recorded(fn (Request $request) => $request->method() === 'POST'
+            && str_contains($request->url(), '/calendar/v3/')));
+    }
+
+    public function test_sync_recovers_existing_event_without_creating_a_duplicate(): void
+    {
+        config()->set('services.google_calendar.calendar_id', 'primary');
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-RECOVER',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => '2026-09-20',
+            'check_out' => '2026-09-23',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                return Http::response(['access_token' => 'access-token']);
+            }
+            if ($request->method() === 'GET' && ($request->data()['privateExtendedProperty'] ?? null) === 'reservation_code=RSV-RECOVER') {
+                return Http::response(['items' => [[
+                    'id' => 'existing-event',
+                    'status' => 'confirmed',
+                    'extendedProperties' => ['private' => ['reservation_code' => 'RSV-RECOVER']],
+                ]]]);
+            }
+
+            return Http::response(['items' => []]);
+        });
+
+        app(GoogleCalendarSyncService::class)->sync(
+            CarbonImmutable::parse('2026-09-01'),
+            CarbonImmutable::parse('2026-09-30'),
+        );
+
+        $this->assertSame('existing-event', $reservation->fresh()->google_calendar_event_id);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST'
+            && str_contains($request->url(), '/calendar/v3/'));
+    }
+
+    public function test_existing_deterministic_event_is_reused_after_conflict(): void
+    {
+        config()->set('services.google_calendar.calendar_id', 'primary');
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-CONFLICT',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => '2026-09-20',
+            'check_out' => '2026-09-23',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+        $eventId = 'elb'.hash('sha256', 'RSV-CONFLICT');
+        Http::fake(function (Request $request) use ($eventId) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                return Http::response(['access_token' => 'access-token']);
+            }
+            if ($request->method() === 'POST') {
+                return Http::response([], 409);
+            }
+
+            return Http::response([
+                'id' => $eventId,
+                'status' => 'confirmed',
+                'extendedProperties' => ['private' => ['reservation_code' => 'RSV-CONFLICT']],
+            ]);
+        });
+
+        app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+        $this->assertSame($eventId, $reservation->fresh()->google_calendar_event_id);
+    }
+
+    public function test_scheduled_command_and_admin_sync_retry_missing_events(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-09-01 00:00:00'));
+        config()->set('services.google_calendar.calendar_id', 'primary');
+        $user = User::factory()->create();
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-BATCH',
+            'user_id' => $user->id,
+            'check_in' => '2026-09-20',
+            'check_out' => '2026-09-21',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                return Http::response(['access_token' => 'access-token']);
+            }
+            if ($request->method() === 'POST') {
+                return Http::response(['id' => $request['id']]);
+            }
+
+            return Http::response(['items' => []]);
+        });
+
+        $this->assertSame(0, Artisan::call('calendar:sync-google'));
+        $this->assertNotNull($reservation->fresh()->google_calendar_event_id);
+        $manualReservation = Reservation::create([
+            'reservation_code' => 'RSV-MANUAL',
+            'user_id' => $user->id,
+            'check_in' => '2026-09-27',
+            'check_out' => '2026-09-28',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $this->withSession(['admin_user' => $admin->id])->post('/admin/master/availability/google-calendar/sync', [
+            'start' => '2026-09-01',
+            'end' => '2026-09-30',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNotNull($manualReservation->fresh()->google_calendar_event_id);
+        $this->assertCount(2, Http::recorded(fn (Request $request) => $request->method() === 'POST'
+            && str_contains($request->url(), '/calendar/v3/')));
+    }
+
+    public function test_sync_does_not_create_another_event_when_multiple_existing_events_are_found(): void
+    {
+        config()->set('services.google_calendar.calendar_id', 'primary');
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-DUPLICATE',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => '2026-09-20',
+            'check_out' => '2026-09-23',
+            'guests' => 2,
+            'status' => 'confirmed',
+        ]);
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                return Http::response(['access_token' => 'access-token']);
+            }
+            if (($request->data()['privateExtendedProperty'] ?? null) === 'reservation_code=RSV-DUPLICATE') {
+                $properties = ['private' => ['reservation_code' => 'RSV-DUPLICATE']];
+                return Http::response(['items' => [
+                    ['id' => 'event-1', 'extendedProperties' => $properties],
+                    ['id' => 'event-2', 'extendedProperties' => $properties],
+                ]]);
+            }
+
+            return Http::response(['items' => []]);
+        });
+
+        try {
+            app(GoogleCalendarSyncService::class)->sync(
+                CarbonImmutable::parse('2026-09-01'),
+                CarbonImmutable::parse('2026-09-30'),
+            );
+            $this->fail('A duplicate event must be reported.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('再登録に1件失敗', $exception->getMessage());
+        }
+
+        $this->assertNull($reservation->fresh()->google_calendar_event_id);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST'
+            && str_contains($request->url(), '/calendar/v3/'));
+    }
 
     public function test_sync_restores_cleaning_after_google_event_disappears(): void
     {
@@ -191,6 +388,7 @@ class GoogleCalendarSyncTest extends TestCase
             'check_out' => '2026-09-23',
             'guests' => 2,
             'status' => 'confirmed',
+            'google_calendar_event_id' => 'existing-reservation-event',
         ]);
 
         Http::fake([

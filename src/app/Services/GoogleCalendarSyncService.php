@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
+use Throwable;
 
 class GoogleCalendarSyncService
 {
@@ -27,6 +28,7 @@ class GoogleCalendarSyncService
             throw new RuntimeException('同期終了日は開始日以降にしてください。');
         }
 
+        $failedReservations = $this->retryMissingReservationEvents($start, $end);
         [$blockedDates, $conflictCandidateDates] = $this->calendarDates($start, $end);
         $this->lastConflictDates = $this->conflictedReservationDates($conflictCandidateDates);
         $conflictedDates = $this->lastConflictDates;
@@ -91,6 +93,10 @@ class GoogleCalendarSyncService
             }
         }
 
+        if ($failedReservations > 0) {
+            throw new RuntimeException("Googleカレンダーへの予約予定の再登録に{$failedReservations}件失敗しました。");
+        }
+
         return count($blockedDates);
     }
 
@@ -111,7 +117,10 @@ class GoogleCalendarSyncService
         $reservation->loadMissing('user');
         $timezone = config('services.google_calendar.timezone') ?: 'Asia/Tokyo';
         $guestName = $reservation->user?->name ?: $reservation->user?->email ?: '会員';
-        $event = $this->calendarRequest()->post($this->eventsUrl(), [
+        $eventId = 'elb'.hash('sha256', $reservation->reservation_code);
+        $request = $this->calendarRequest();
+        $response = $request->post($this->eventsUrl(), [
+            'id' => $eventId,
             'summary' => 'エルボスケ予約',
             'description' => "予約番号: {$reservation->reservation_code}\n利用者: {$guestName}",
             'start' => [
@@ -125,13 +134,90 @@ class GoogleCalendarSyncService
             'extendedProperties' => [
                 'private' => ['reservation_code' => $reservation->reservation_code],
             ],
-        ])->throw()->json();
+        ]);
+        if ($response->status() === 409) {
+            $event = $request->get($this->eventsUrl().'/'.rawurlencode($eventId))->throw()->json();
+            if (($event['id'] ?? null) !== $eventId
+                || ($event['extendedProperties']['private']['reservation_code'] ?? null) !== $reservation->reservation_code
+                || ($event['status'] ?? null) === 'cancelled') {
+                throw new RuntimeException('Googleカレンダーの既存予定と予約番号が一致しません。');
+            }
+        } else {
+            $event = $response->throw()->json();
+        }
 
         if (empty($event['id'])) {
             throw new RuntimeException('Google Calendarの予約予定IDを取得できませんでした。');
         }
 
         $reservation->update(['google_calendar_event_id' => $event['id']]);
+    }
+
+    private function retryMissingReservationEvents(CarbonImmutable $start, CarbonImmutable $end): int
+    {
+        $reservationIds = Reservation::query()
+            ->where('status', 'confirmed')
+            ->whereNull('google_calendar_event_id')
+            ->whereDate('check_in', '<=', $end->toDateString())
+            ->whereDate('check_out', '>=', $start->toDateString())
+            ->pluck('id');
+        $failed = 0;
+
+        foreach ($reservationIds as $id) {
+            try {
+                DB::transaction(function () use ($id) {
+                    Reservation::lockBooking();
+                    $reservation = Reservation::findOrFail($id);
+                    if ($reservation->status !== 'confirmed' || $reservation->google_calendar_event_id) {
+                        return;
+                    }
+
+                    $existingEventId = $this->findReservationEventId($reservation);
+                    if ($existingEventId) {
+                        $reservation->update(['google_calendar_event_id' => $existingEventId]);
+                    } else {
+                        $this->createReservationEvent($reservation);
+                    }
+                });
+            } catch (Throwable $exception) {
+                report($exception);
+                $failed++;
+            }
+        }
+
+        return $failed;
+    }
+
+    private function findReservationEventId(Reservation $reservation): ?string
+    {
+        $request = $this->calendarRequest();
+        $pageToken = null;
+        $eventIds = [];
+
+        do {
+            $response = $request->get($this->eventsUrl(), array_filter([
+                'privateExtendedProperty' => 'reservation_code='.$reservation->reservation_code,
+                'pageToken' => $pageToken,
+            ]))->throw()->json();
+
+            foreach ($response['items'] ?? [] as $event) {
+                if (($event['status'] ?? null) === 'cancelled') {
+                    continue;
+                }
+                if (($event['extendedProperties']['private']['reservation_code'] ?? null) !== $reservation->reservation_code
+                    || empty($event['id'])) {
+                    throw new RuntimeException('Googleカレンダーの予約予定を確認できませんでした。');
+                }
+                $eventIds[] = $event['id'];
+            }
+            $pageToken = $response['nextPageToken'] ?? null;
+        } while ($pageToken);
+
+        if (count($eventIds) > 1) {
+            throw new RuntimeException('同じ予約番号のGoogleカレンダー予定が複数存在します。');
+        }
+
+        return $eventIds[0] ?? null;
     }
 
     public function deleteReservationEvent(Reservation $reservation): void
