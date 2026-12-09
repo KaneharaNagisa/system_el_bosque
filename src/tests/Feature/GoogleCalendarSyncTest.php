@@ -232,7 +232,11 @@ class GoogleCalendarSyncTest extends TestCase
         ]);
 
         app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
+        Http::assertNothingSent();
+        $this->assertNull($reservation->fresh()->google_calendar_event_id);
 
+        $reservation->update(['status' => 'confirmed']);
+        app(GoogleCalendarSyncService::class)->createReservationEvent($reservation);
         $reservation->refresh();
         $this->assertSame('google-event-1', $reservation->google_calendar_event_id);
         Http::assertSent(fn ($request) => $request->method() === 'POST'

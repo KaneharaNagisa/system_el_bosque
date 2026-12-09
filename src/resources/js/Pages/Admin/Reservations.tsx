@@ -123,6 +123,23 @@ interface Reservation {
     createdAt: string;
 }
 
+const reservationStatusOptions = [
+    { value: "confirmed", label: "確定" },
+    { value: "pending", label: "保留中" },
+    { value: "cancelled", label: "キャンセル" },
+    { value: "noshow", label: "ドタキャン" },
+] as const;
+
+const paymentStatusOptions = [
+    { value: "unpaid", label: "未払い" },
+    { value: "paid", label: "支払済" },
+    { value: "refunded", label: "返金済" },
+] as const;
+
+type ListStatusChange =
+    | { field: "status"; value: (typeof reservationStatusOptions)[number]["value"] }
+    | { field: "payment"; value: (typeof paymentStatusOptions)[number]["value"] };
+
 // ── 料金定数 ──
 const PET_FEES: Record<string, number> = {
     none: 0,
@@ -723,6 +740,8 @@ export default function Reservations({
     const [showFilters, setShowFilters] = useState(
         Boolean(filters.stayFrom || filters.stayTo || filters.payment),
     );
+    const [listUpdating, setListUpdating] = useState(false);
+    const [listError, setListError] = useState("");
 
     // 詳細モーダル
     const [selectedRes, setSelectedRes] = useState<Reservation | null>(null);
@@ -811,6 +830,33 @@ export default function Reservations({
         [reservations, searchQuery, filterStatus, filterPayment, stayFrom, stayTo],
     );
     const pagination = useAdminPagination(filtered);
+
+    const updateListStatus = (
+        reservation: Reservation,
+        { field, value }: ListStatusChange,
+    ) => {
+        setListError("");
+        const url = `/admin/reservations/${reservation.dbId}${field === "payment" ? "/payment" : ""}`;
+        const removeExceptionListener = router.on("exception", () => {
+            setListError(`${reservation.id}: 通信エラーが発生しました。再度お試しください。`);
+            return false;
+        });
+        router.patch(url, { [field]: value }, {
+            preserveScroll: true,
+            onStart: () => setListUpdating(true),
+            onFinish: () => {
+                removeExceptionListener();
+                setListUpdating(false);
+            },
+            onError: (errors) => setListError(`${reservation.id}: ${Object.values(errors)[0] ?? "更新できませんでした。"}`),
+            onSuccess: (page) => {
+                const flash = page.props.flash;
+                if (typeof flash === "object" && flash !== null && "error" in flash && typeof flash.error === "string") {
+                    setListError(`${reservation.id}: ${flash.error}`);
+                }
+            },
+        });
+    };
 
     // 詳細モーダルを開く
     const openDetail = (r: Reservation) => {
@@ -1197,6 +1243,11 @@ export default function Reservations({
                         </div>
                     </div>
 
+                    {listError && (
+                        <p role="alert" className="px-6 py-3 text-sm text-red-700">
+                            {listError}
+                        </p>
+                    )}
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead>
@@ -1344,10 +1395,36 @@ export default function Reservations({
                                             </div>
                                         </td>
                                         <td className="px-4 py-3 text-center">
-                                            {statusBadge(r.status)}
+                                            <select
+                                                aria-label={`${r.id}の予約状況`}
+                                                value={r.status}
+                                                disabled={listUpdating}
+                                                onChange={(event) => {
+                                                    const option = reservationStatusOptions.find((item) => item.value === event.target.value);
+                                                    if (option) updateListStatus(r, { field: "status", value: option.value });
+                                                }}
+                                                className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                                            >
+                                                {reservationStatusOptions.map(({ value, label }) => (
+                                                    <option key={value} value={value}>{label}</option>
+                                                ))}
+                                            </select>
                                         </td>
                                         <td className="px-4 py-3 text-center">
-                                            {statusBadge(r.payment)}
+                                            <select
+                                                aria-label={`${r.id}の支払状況`}
+                                                value={r.payment}
+                                                disabled={listUpdating}
+                                                onChange={(event) => {
+                                                    const option = paymentStatusOptions.find((item) => item.value === event.target.value);
+                                                    if (option) updateListStatus(r, { field: "payment", value: option.value });
+                                                }}
+                                                className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                                            >
+                                                {paymentStatusOptions.map(({ value, label }) => (
+                                                    <option key={value} value={value}>{label}</option>
+                                                ))}
+                                            </select>
                                         </td>
                                         <td className="px-4 py-3 text-right">
                                             <button
