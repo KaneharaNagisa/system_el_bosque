@@ -367,6 +367,38 @@ class MemberPortalTest extends TestCase
         $this->assertSame('confirmed', $reservation->fresh()->status);
     }
 
+    public function test_confirmation_uses_the_newly_selected_dates_when_an_older_hold_exists(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-09'));
+        $user = User::factory()->create(['status' => 'active']);
+        $details = [
+            'guests' => 2,
+            'pets' => 'none',
+            'supportPlan' => 'yes',
+            'experiences' => [],
+        ];
+
+        $this->actingAs($user)->post('/reservations', $details + [
+            'checkin' => '2026-12-25',
+            'checkout' => '2026-12-28',
+        ])->assertSessionHasNoErrors();
+        $olderReservation = Reservation::firstOrFail();
+
+        $response = $this->post('/reservations', $details + [
+            'checkin' => '2027-03-05',
+            'checkout' => '2027-03-06',
+        ])->assertSessionHasNoErrors();
+        $newReservation = Reservation::query()->whereDate('check_in', '2027-03-05')->firstOrFail();
+
+        $this->assertNotSame($olderReservation->id, $newReservation->id);
+        $response->assertRedirect('/reservation/confirm?reservation='.$newReservation->id);
+        $this->getJson("/reservations/{$newReservation->id}/confirmation")
+            ->assertOk()
+            ->assertJsonPath('checkin', '2027-03-05')
+            ->assertJsonPath('checkout', '2027-03-06')
+            ->assertJsonPath('nights', 1);
+    }
+
     public function test_confirmation_details_are_only_available_for_the_owners_active_hold(): void
     {
         $owner = User::factory()->create(['status' => 'active']);
