@@ -83,8 +83,8 @@ services:
     container_name: mailpit_el_bosque
     restart: unless-stopped
     ports:
-      - "1025:1025" # SMTPポート (Laravelから接続)
-      - "8025:8025" # Web UIポート (ブラウザで確認)
+      - "127.0.0.1:8025:8025" # Web UIポート（VPSではSSHトンネル経由で確認）
+      # SMTPはapp-network経由で接続するため、ホストへの公開は不要
     networks:
       - app-network
 
