@@ -5,11 +5,12 @@ import { FaChevronLeft, FaChevronRight, FaCircle, FaBan } from "react-icons/fa";
 type AvailabilityStatus = "available" | "booked" | "unavailable" | "closed";
 
 // Booking blocked due to cleaning after a prior booking in the same weekend block
-type DisplayStatus = AvailabilityStatus | "blocked";
+type DisplayStatus = AvailabilityStatus | "blocked" | "out_of_period";
 
 interface AvailabilityCalendarProps {
     checkin: string;
     checkout: string;
+    bookingPeriod: { start: string; end: string };
     onSelectDate?: (date: string) => void;
 }
 
@@ -122,7 +123,7 @@ function getFirstDayOfMonth(year: number, month: number): number {
     return new Date(year, month, 1).getDay();
 }
 
-// 予約枠管理で未登録の日付は、営業期間内かつ本日以降であれば「空きあり」とみなす（火水木は定休日）
+// 予約枠管理で未登録の日付は、営業期間内であれば「空きあり」とみなす（火水木は定休日）
 function getDefaultStatus(
     year: number,
     month: number,
@@ -130,9 +131,6 @@ function getDefaultStatus(
 ): DisplayStatus {
     if (month < SEASON_START_MONTH || month > SEASON_END_MONTH) return "closed";
     const date = new Date(year, month, day);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (date < today) return "closed";
     if (CLOSED_DAYS.includes(date.getDay())) return "unavailable";
     return "available";
 }
@@ -195,6 +193,7 @@ const STATUS_COLORS: Record<DisplayStatus, string> = {
     blocked: "#b8860b",
     unavailable: "#8a7a6a",
     closed: "#c8b8a0",
+    out_of_period: "#8a7a6a",
 };
 
 const STATUS_BG: Record<DisplayStatus, string> = {
@@ -203,6 +202,7 @@ const STATUS_BG: Record<DisplayStatus, string> = {
     blocked: "rgba(184,134,11,0.06)",
     unavailable: "rgba(138,122,106,0.08)",
     closed: "transparent",
+    out_of_period: "transparent",
 };
 
 const STATUS_LABELS: {
@@ -215,11 +215,13 @@ const STATUS_LABELS: {
     { status: "blocked", label: "清掃準備中", symbol: "▲" },
     { status: "unavailable", label: "予約不可（火水木）", symbol: "休" },
     { status: "closed", label: "休業期間", symbol: "−" },
+    { status: "out_of_period", label: "予約受付期間外", symbol: "外" },
 ];
 
 export function AvailabilityCalendar({
     checkin,
     checkout,
+    bookingPeriod,
     onSelectDate,
 }: AvailabilityCalendarProps) {
     const { availability = [] } = usePage().props as unknown as {
@@ -242,7 +244,7 @@ export function AvailabilityCalendar({
             ]),
         ) as Record<string, DisplayStatus>;
     }, [availability]);
-    const today = new Date();
+    const today = parseDate(bookingPeriod.start)!;
     const initialMonth =
         today.getMonth() < SEASON_START_MONTH
             ? SEASON_START_MONTH
@@ -347,15 +349,17 @@ export function AvailabilityCalendar({
         }
         // Current month
         for (let d = 1; d <= daysInMonth; d++) {
+            const dateStr = fmtDate(viewYear, viewMonth, d);
             cells.push({
                 day: d,
                 month: viewMonth,
                 year: viewYear,
                 isCurrentMonth: true,
-                status:
-                    availabilityByDate[fmtDate(viewYear, viewMonth, d)] ??
-                    getDefaultStatus(viewYear, viewMonth, d),
-                dateStr: fmtDate(viewYear, viewMonth, d),
+                status: dateStr < bookingPeriod.start || dateStr > bookingPeriod.end
+                    ? "out_of_period"
+                    : availabilityByDate[dateStr] ??
+                      getDefaultStatus(viewYear, viewMonth, d),
+                dateStr,
             });
         }
         // Fill remaining
@@ -375,7 +379,7 @@ export function AvailabilityCalendar({
             }
         }
         return cells;
-    }, [availabilityByDate, viewMonth, viewYear]);
+    }, [availabilityByDate, bookingPeriod.start, bookingPeriod.end, viewMonth, viewYear]);
 
     // Summary counts for current month
     const summary = useMemo(() => {
@@ -621,7 +625,7 @@ export function AvailabilityCalendar({
                     if (!isCurrentMonth) dayColor = "#d0c8b8";
                     else if (isUnavailDay) dayColor = "#a09888";
                     else if (isBlockedDay) dayColor = "#a09070";
-                    else if (status === "closed") dayColor = "#c8b8a0";
+                    else if (status === "closed" || status === "out_of_period") dayColor = "#c8b8a0";
                     else if (isCI || isCO) dayColor = "#f0e8d0";
                     else if (dow === 0) dayColor = "#a03020";
                     else if (dow === 6) dayColor = "#1e3c0e";
@@ -642,6 +646,9 @@ export function AvailabilityCalendar({
                         } else if (status === "unavailable") {
                             symbol = "休";
                             symbolColor = STATUS_COLORS.unavailable;
+                        } else if (status === "out_of_period") {
+                            symbol = "外";
+                            symbolColor = STATUS_COLORS.out_of_period;
                         } else {
                             symbol = "−";
                             symbolColor = STATUS_COLORS.closed;

@@ -23,9 +23,10 @@ class MemberReservationController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
+        $period = Reservation::bookingPeriod();
         $validated = $request->validate([
-            'checkin' => ['required', 'date', 'after_or_equal:today'],
-            'checkout' => ['required', 'date', 'after:checkin'],
+            'checkin' => ['required', 'date', 'after_or_equal:'.$period['start'], 'before_or_equal:'.$period['end']],
+            'checkout' => ['required', 'date', 'after:checkin', 'before_or_equal:'.$period['end']],
             'guests' => ['required', 'integer', 'min:1', 'max:10'],
             'pets' => ['required', 'in:none,small1,small2,large1,large2'],
             'petDetail' => ['nullable', 'string', 'max:100'],
@@ -33,6 +34,10 @@ class MemberReservationController extends Controller
             'experiences' => ['array'],
             'experiences.*' => ['string', 'max:255'],
             'message' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'checkin.after_or_equal' => 'チェックインは翌日以降を選択してください。',
+            'checkin.before_or_equal' => 'チェックインは予約受付期間内の日付を選択してください。',
+            'checkout.before_or_equal' => 'チェックアウトは予約受付期間内の日付を選択してください。',
         ]);
 
         $checkin = Carbon::parse($validated['checkin']);

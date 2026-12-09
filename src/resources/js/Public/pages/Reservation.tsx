@@ -40,10 +40,11 @@ const labelStyle: React.CSSProperties = {
 };
 
 export function Reservation() {
-    const { pricingSetting, availability = [] } = usePage()
+    const { pricingSetting, availability = [], bookingPeriod } = usePage()
         .props as unknown as {
         pricingSetting?: PricingSetting;
         availability?: Array<{ date: string; status: string }>;
+        bookingPeriod: { start: string; end: string };
     };
     const rates = pricingSetting ?? defaultPricingSetting;
     const { isLoggedIn, user, logout } = useAuth();
@@ -52,9 +53,7 @@ export function Reservation() {
     const [checkout, setCheckout] = useState("");
     const [focusedField, setFocusedField] = useState("");
     const [checkoutError, setCheckoutError] = useState("");
-    const minCheckinDate = new Date();
-    minCheckinDate.setDate(minCheckinDate.getDate() + 1);
-    const minCheckin = `${minCheckinDate.getFullYear()}-${String(minCheckinDate.getMonth() + 1).padStart(2, "0")}-${String(minCheckinDate.getDate()).padStart(2, "0")}`;
+    const minCheckin = bookingPeriod.start;
 
     // 管理画面＞予約枠管理で「空きあり」以外に設定された日付は選択不可
     const unavailableDates = new Set(
@@ -76,7 +75,8 @@ export function Reservation() {
         else if (dow === 6) daysToMon = 2;
         else if (dow === 0) daysToMon = 1;
         const maxDate = new Date(y, m - 1, d + daysToMon);
-        return `${maxDate.getFullYear()}-${String(maxDate.getMonth() + 1).padStart(2, "0")}-${String(maxDate.getDate()).padStart(2, "0")}`;
+        const nextMonday = `${maxDate.getFullYear()}-${String(maxDate.getMonth() + 1).padStart(2, "0")}-${String(maxDate.getDate()).padStart(2, "0")}`;
+        return nextMonday < bookingPeriod.end ? nextMonday : bookingPeriod.end;
     })();
 
     // Min checkout = checkin + 1 day
@@ -324,6 +324,7 @@ export function Reservation() {
                                         setCheckoutError("");
                                     }}
                                     min={minCheckin}
+                                    max={bookingPeriod.end}
                                     placeholder="年 / 月 / 日"
                                     isFocused={focusedField === "checkin"}
                                     onFocusChange={(f) =>
@@ -397,6 +398,7 @@ export function Reservation() {
                         <AvailabilityCalendar
                             checkin={checkin}
                             checkout={checkout}
+                            bookingPeriod={bookingPeriod}
                             onSelectDate={(date) => {
                                 if (!checkin || (checkin && checkout)) {
                                     setCheckin(date);

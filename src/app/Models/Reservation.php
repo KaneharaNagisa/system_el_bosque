@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,17 @@ class Reservation extends Model
     public static function lockBooking(): void
     {
         DB::table('reservation_booking_locks')->where('id', 1)->lockForUpdate()->firstOrFail();
+    }
+
+    /** @return array{start: string, end: string} */
+    public static function bookingPeriod(): array
+    {
+        $today = CarbonImmutable::today('Asia/Tokyo');
+
+        return [
+            'start' => $today->addDay()->toDateString(),
+            'end' => $today->startOfMonth()->addMonths(6)->endOfMonth()->toDateString(),
+        ];
     }
 
     public static function expireHolds(): int

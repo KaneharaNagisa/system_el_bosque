@@ -56,6 +56,7 @@ class PublicSiteController extends Controller
             'onsenFacilities' => $page === 'area' ? $this->nearbyItems('onsen') : [],
             'nearbySpots' => $page === 'area' ? $this->nearbyItems('spot') : [],
             'availability' => $this->availability($page),
+            'bookingPeriod' => $page === 'reservation' ? Reservation::bookingPeriod() : null,
             'fixedPage' => $fixedPage,
             'pricingSetting' => $usesPricing ? PricingSetting::current()->toFrontend() : null,
             'dayUseIsLodgingBooked' => in_array($page, ['dayuse', 'dayuse-reservation'], true) && Reservation::query()

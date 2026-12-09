@@ -79,7 +79,7 @@ export function DatePicker({
     const minDate = parseDate(min || "");
     const maxDate = parseDate(max || "");
 
-    const initialMonth = selectedDate || today;
+    const initialMonth = selectedDate || minDate || today;
     const [viewYear, setViewYear] = useState(initialMonth.getFullYear());
     const [viewMonth, setViewMonth] = useState(initialMonth.getMonth());
 
