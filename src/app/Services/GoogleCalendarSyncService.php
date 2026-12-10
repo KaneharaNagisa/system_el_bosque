@@ -347,9 +347,6 @@ class GoogleCalendarSyncService
         return $conflicts;
     }
 
-    /**
-     * @return array{0: array<int, string>, 1: array<int, string>}
-     */
     private function calendarDates(CarbonImmutable $start, CarbonImmutable $end): array
     {
         $events = [];
@@ -357,7 +354,7 @@ class GoogleCalendarSyncService
 
         do {
             $response = $this->calendarRequest()->get(
-                'https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($this->calendarId()).'/events',
+                'https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($this->inputCalendarId()).'/events',
                 array_filter([
                     'timeMin' => $start->startOfDay()->toIso8601String(),
                     'timeMax' => $end->addDay()->startOfDay()->toIso8601String(),
@@ -437,12 +434,34 @@ class GoogleCalendarSyncService
     private function eventsUrl(): string
     {
         return 'https://www.googleapis.com/calendar/v3/calendars/'
-            .rawurlencode($this->calendarId()).'/events';
+            .rawurlencode($this->outputCalendarId()).'/events';
+    }
+
+    private function inputCalendarId(): string
+    {
+        $calendarId = config('services.google_calendar.input_id');
+
+        if (! $calendarId) {
+            throw new RuntimeException('入力用Google Calendar IDが設定されていません。');
+        }
+
+        return $calendarId;
+    }
+
+    private function outputCalendarId(): string
+    {
+        $calendarId = config('services.google_calendar.output_id');
+
+        if (! $calendarId) {
+            throw new RuntimeException('出力用Google Calendar IDが設定されていません。');
+        }
+
+        return $calendarId;
     }
 
     private function calendarId(): string
     {
-        $calendarId = config('services.google_calendar.calendar_id');
+        $calendarId = config('services.google_calendar.input_id');
 
         if (! $calendarId) {
             throw new RuntimeException('Google Calendar IDが設定されていません。');
