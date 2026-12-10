@@ -172,6 +172,12 @@ export function DayUse() {
                         <h2>本日の時間貸し予約</h2>
                     </div>
 
+                    <div className="dayuse-care-notice" style={{ marginBottom: "1.5rem", backgroundColor: "#faf5e8", padding: "1rem 1.5rem", borderRadius: "0.25rem" }}>
+                        <p style={{ margin: "0", fontSize: "0.95rem", color: "#555" }}>
+                            🌿 自然豊かな環境のため、羽アリやカマドウマなどの虫が出てくることがあります。虫が出てきた場合は、優しくホウキで室外へ出していただきますようお願いいたします。
+                        </p>
+                    </div>
+
                     {isWinter ? (
                         <div className="dayuse-winter-card">
                             <span>
