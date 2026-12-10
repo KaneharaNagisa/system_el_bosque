@@ -1101,9 +1101,16 @@
     .dayuse-cancel-box {
         align-items: stretch;
         flex-direction: column;
+        gap: 10px;
     }
 
     .dayuse-button-cancel {
         width: 100%;
+        padding: 12px 16px;
+        font-size: 15px;
+    }
+
+    .dayuse-cancel-deadline {
+        font-size: 12px;
     }
 }

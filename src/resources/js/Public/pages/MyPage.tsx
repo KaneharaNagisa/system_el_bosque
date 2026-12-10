@@ -2432,7 +2432,10 @@ export function MyPage() {
                             <div
                                 style={{
                                     marginTop: "1.5rem",
-                                    textAlign: "center",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: "0.75rem",
+                                    alignItems: "center",
                                 }}
                             >
                                 {reservationCount > 3 && (
@@ -2441,15 +2444,16 @@ export function MyPage() {
                                         style={{
                                             display: "inline-flex",
                                             alignItems: "center",
+                                            justifyContent: "center",
                                             gap: "0.4rem",
                                             color: "#7a4a1e",
-                                            padding: "0.65rem 1.25rem",
-                                            marginRight: "0.5rem",
+                                            padding: "0.75rem 1.5rem",
                                             border: "1px solid rgba(100,55,20,0.25)",
                                             borderRadius: "12px",
                                             textDecoration: "none",
                                             fontWeight: 700,
-                                            fontSize: "0.82rem",
+                                            fontSize: "0.88rem",
+                                            minWidth: "240px",
                                         }}
                                     >
                                         予約履歴をすべて見る
@@ -2461,14 +2465,16 @@ export function MyPage() {
                                     style={{
                                         display: "inline-flex",
                                         alignItems: "center",
+                                        justifyContent: "center",
                                         gap: "0.4rem",
                                         backgroundColor: "#7a4a1e",
-                                        color: "#f0e8d0",
-                                        padding: "0.75rem 1.5rem",
+                                        color: "#fff",
+                                        padding: "0.85rem 1.5rem",
                                         borderRadius: "12px",
                                         textDecoration: "none",
                                         fontWeight: 700,
                                         fontSize: "0.88rem",
+                                        minWidth: "240px",
                                     }}
                                 >
                                     新しい予約をする
