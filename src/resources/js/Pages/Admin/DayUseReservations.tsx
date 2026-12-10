@@ -244,6 +244,8 @@ export default function DayUseReservations({
     const [plan, setPlan] = useState("all");
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
+    const [sortColumn, setSortColumn] = useState<string | null>(null);
+    const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
     const [editing, setEditing] = useState<Reservation | null>(null);
     const [isOpen, setIsOpen] = useState(false);
     const [memberQuery, setMemberQuery] = useState("");
@@ -277,7 +279,53 @@ export default function DayUseReservations({
             }),
         [reservations, query, status, paymentStatus, plan, dateFrom, dateTo],
     );
-    const pagination = useAdminPagination(filtered);
+
+    const getSortValue = (item: Reservation, column: string | null): any => {
+        if (!column) return 0;
+        const columnMap: Record<string, (r: Reservation) => any> = {
+            useDate: (r) => r.useDate,
+            plan: (r) => r.plan,
+            memberLabel: (r) => r.memberLabel || "",
+            status: (r) => r.status,
+            paymentStatus: (r) => r.paymentStatus,
+        };
+        return columnMap[column]?.(item);
+    };
+
+    const sorted = useMemo(() => {
+        if (!sortColumn) return filtered;
+        const result = [...filtered];
+        result.sort((a, b) => {
+            const aVal = getSortValue(a, sortColumn);
+            const bVal = getSortValue(b, sortColumn);
+            if (aVal === null || aVal === undefined) return 1;
+            if (bVal === null || bVal === undefined) return -1;
+            if (typeof aVal === "string" && typeof bVal === "string") {
+                return sortOrder === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+            }
+            if (typeof aVal === "number" && typeof bVal === "number") {
+                return sortOrder === "asc" ? aVal - bVal : bVal - aVal;
+            }
+            return 0;
+        });
+        return result;
+    }, [filtered, sortColumn, sortOrder]);
+
+    const handleSortClick = (column: string) => {
+        if (sortColumn === column) {
+            if (sortOrder === "asc") {
+                setSortOrder("desc");
+            } else {
+                setSortColumn(null);
+            }
+        } else {
+            setSortColumn(column);
+            setSortOrder("asc");
+        }
+        pagination.setCurrentPage(1);
+    };
+
+    const pagination = useAdminPagination(sorted);
     const selectedMember = members.find(
         (member) => member.id === Number(form.member_db_id),
     );
@@ -535,23 +583,80 @@ export default function DayUseReservations({
                         <table className="w-full">
                             <thead className="border-b border-gray-200 bg-gray-50">
                                 <tr>
-                                    {[
-                                        "予約番号",
-                                        "利用日",
-                                        "プラン",
-                                        "会員名",
-                                        "電話番号",
-                                        "ステータス",
-                                        "支払い状況",
-                                        "操作",
-                                    ].map((heading) => (
-                                        <th
-                                            key={heading}
-                                            className="px-4 py-3 text-left text-xs text-gray-500"
-                                        >
-                                            {heading}
-                                        </th>
-                                    ))}
+                                    <th className="px-4 py-3 text-left text-xs text-gray-500">
+                                        予約番号
+                                    </th>
+                                    <th
+                                        onClick={() => handleSortClick("useDate")}
+                                        className="px-4 py-3 text-left text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            利用日
+                                            {sortColumn === "useDate" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </th>
+                                    <th
+                                        onClick={() => handleSortClick("plan")}
+                                        className="px-4 py-3 text-left text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            プラン
+                                            {sortColumn === "plan" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </th>
+                                    <th
+                                        onClick={() => handleSortClick("memberLabel")}
+                                        className="px-4 py-3 text-left text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            会員名
+                                            {sortColumn === "memberLabel" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </th>
+                                    <th className="px-4 py-3 text-left text-xs text-gray-500">
+                                        電話番号
+                                    </th>
+                                    <th
+                                        onClick={() => handleSortClick("status")}
+                                        className="px-4 py-3 text-left text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            ステータス
+                                            {sortColumn === "status" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </th>
+                                    <th
+                                        onClick={() => handleSortClick("paymentStatus")}
+                                        className="px-4 py-3 text-left text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            支払い状況
+                                            {sortColumn === "paymentStatus" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </th>
+                                    <th className="px-4 py-3 text-left text-xs text-gray-500">
+                                        操作
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -656,7 +761,7 @@ export default function DayUseReservations({
                                         </td>
                                     </tr>
                                 ))}
-                                {filtered.length === 0 && (
+                                {sorted.length === 0 && (
                                     <tr>
                                         <td
                                             colSpan={8}

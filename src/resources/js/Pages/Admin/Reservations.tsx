@@ -742,6 +742,8 @@ export default function Reservations({
     );
     const [listUpdating, setListUpdating] = useState(false);
     const [listError, setListError] = useState("");
+    const [sortColumn, setSortColumn] = useState<string | null>(null);
+    const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
     // 詳細モーダル
     const [selectedRes, setSelectedRes] = useState<Reservation | null>(null);
@@ -831,7 +833,63 @@ export default function Reservations({
             }),
         [reservations, searchQuery, filterStatus, filterPayment, stayFrom, stayTo],
     );
-    const pagination = useAdminPagination(filtered);
+
+    const getSortValue = (item: Reservation, column: string | null): any => {
+        if (!column) return 0;
+        const columnMap: Record<string, (r: Reservation) => any> = {
+            memberName: (r) => r.memberName,
+            checkIn: (r) => r.checkIn,
+            checkOut: (r) => r.checkOut,
+            nights: (r) => r.nights,
+            guests: (r) => r.guests,
+            totalAmount: (r) => r.totalAmount,
+            discount: (r) => {
+                const rule = r.breakdown?.adjustmentRuleId
+                    ? priceAdjustmentRules.find((x) => x.id === r.breakdown?.adjustmentRuleId)
+                    : null;
+                return rule ? rule.discountPercent : 0;
+            },
+            supportFee: (r) => (r.supportFee ? 1 : 0),
+            status: (r) => r.status,
+            payment: (r) => r.payment,
+        };
+        return columnMap[column]?.(item);
+    };
+
+    const sorted = useMemo(() => {
+        if (!sortColumn) return filtered;
+        const result = [...filtered];
+        result.sort((a, b) => {
+            const aVal = getSortValue(a, sortColumn);
+            const bVal = getSortValue(b, sortColumn);
+            if (aVal === null || aVal === undefined) return 1;
+            if (bVal === null || bVal === undefined) return -1;
+            if (typeof aVal === "string" && typeof bVal === "string") {
+                return sortOrder === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+            }
+            if (typeof aVal === "number" && typeof bVal === "number") {
+                return sortOrder === "asc" ? aVal - bVal : bVal - aVal;
+            }
+            return 0;
+        });
+        return result;
+    }, [filtered, sortColumn, sortOrder, priceAdjustmentRules]);
+
+    const handleSortClick = (column: string) => {
+        if (sortColumn === column) {
+            if (sortOrder === "asc") {
+                setSortOrder("desc");
+            } else {
+                setSortColumn(null);
+            }
+        } else {
+            setSortColumn(column);
+            setSortOrder("asc");
+        }
+        pagination.setCurrentPage(1);
+    };
+
+    const pagination = useAdminPagination(sorted);
 
     const updateListStatus = (
         reservation: Reservation,
@@ -1143,7 +1201,7 @@ export default function Reservations({
                                     </h2>
                                     <p className="text-xs text-gray-500">
                                         総予約数: {reservations.length}件 |
-                                        検索結果: {filtered.length}件
+                                        検索結果: {sorted.length}件
                                     </p>
                                 </div>
                             </div>
@@ -1275,35 +1333,135 @@ export default function Reservations({
                                     <th className="text-left px-4 py-3 text-xs text-gray-500">
                                         予約ID
                                     </th>
-                                    <th className="text-left px-4 py-3 text-xs text-gray-500">
-                                        会員名
+                                    <th
+                                        onClick={() => handleSortClick("memberName")}
+                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            会員名
+                                            {sortColumn === "memberName" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-left px-4 py-3 text-xs text-gray-500">
-                                        チェックイン
+                                    <th
+                                        onClick={() => handleSortClick("checkIn")}
+                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            チェックイン
+                                            {sortColumn === "checkIn" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-left px-4 py-3 text-xs text-gray-500">
-                                        チェックアウト
+                                    <th
+                                        onClick={() => handleSortClick("checkOut")}
+                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            チェックアウト
+                                            {sortColumn === "checkOut" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                        泊数
+                                    <th
+                                        onClick={() => handleSortClick("nights")}
+                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center justify-center gap-1">
+                                            泊数
+                                            {sortColumn === "nights" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                        人数
+                                    <th
+                                        onClick={() => handleSortClick("guests")}
+                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center justify-center gap-1">
+                                            人数
+                                            {sortColumn === "guests" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-right px-4 py-3 text-xs text-gray-500">
-                                        金額
+                                    <th
+                                        onClick={() => handleSortClick("totalAmount")}
+                                        className="text-right px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center justify-end gap-1">
+                                            金額
+                                            {sortColumn === "totalAmount" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-left px-4 py-3 text-xs text-gray-500">
-                                        割引
+                                    <th
+                                        onClick={() => handleSortClick("discount")}
+                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            割引
+                                            {sortColumn === "discount" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                        サービス
+                                    <th
+                                        onClick={() => handleSortClick("supportFee")}
+                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center justify-center gap-1">
+                                            サービス
+                                            {sortColumn === "supportFee" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                        予約状況
+                                    <th
+                                        onClick={() => handleSortClick("status")}
+                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center justify-center gap-1">
+                                            予約状況
+                                            {sortColumn === "status" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
-                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                        支払状況
+                                    <th
+                                        onClick={() => handleSortClick("payment")}
+                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                    >
+                                        <div className="flex items-center justify-center gap-1">
+                                            支払状況
+                                            {sortColumn === "payment" && (
+                                                <span className="text-xs">
+                                                    {sortOrder === "asc" ? "▲" : "▼"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </th>
                                     <th className="text-right px-4 py-3 text-xs text-gray-500">
                                         操作

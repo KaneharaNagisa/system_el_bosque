@@ -328,9 +328,18 @@ export default function Members({
     const sorted = useMemo(() => {
         if (!sortField) return filtered;
         return [...filtered].sort((a, b) => {
-            const aVal = String(a[sortField] ?? "");
-            const bVal = String(b[sortField] ?? "");
-            const cmp = aVal.localeCompare(bVal);
+            const aVal = a[sortField];
+            const bVal = b[sortField];
+            
+            // 数値フィールドの場合
+            if (typeof aVal === 'number' && typeof bVal === 'number') {
+                return sortDir === "asc" ? aVal - bVal : bVal - aVal;
+            }
+            
+            // 文字列フィールドの場合
+            const aStr = String(aVal ?? "");
+            const bStr = String(bVal ?? "");
+            const cmp = aStr.localeCompare(bStr);
             return sortDir === "asc" ? cmp : -cmp;
         });
     }, [filtered, sortField, sortDir]);
@@ -592,18 +601,42 @@ export default function Members({
                                     <th className="text-left px-4 py-3 text-xs text-gray-500">
                                         メール
                                     </th>
-                                    <th className="text-left px-4 py-3 text-xs text-gray-500">
-                                        利用形態
+                                    <th
+                                        className="text-left px-4 py-3 text-xs text-gray-500 cursor-pointer"
+                                        onClick={() =>
+                                            handleSort("hasFamily")
+                                        }
+                                    >
+                                        <span className="flex items-center">
+                                            利用形態
+                                            <SortIcon field="hasFamily" />
+                                        </span>
                                     </th>
                                     <th className="text-left px-4 py-3 text-xs text-gray-500">
                                         ペット
                                     </th>
-                                    <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                        宿泊利用
+                                    <th
+                                        className="text-center px-4 py-3 text-xs text-gray-500 cursor-pointer"
+                                        onClick={() =>
+                                            handleSort("lodgingUsageCount")
+                                        }
+                                    >
+                                        <span className="flex items-center justify-center">
+                                            宿泊利用
+                                            <SortIcon field="lodgingUsageCount" />
+                                        </span>
                                     </th>
                                     {dayUseEnabled && (
-                                        <th className="text-center px-4 py-3 text-xs text-gray-500">
-                                            時間貸し利用
+                                        <th
+                                            className="text-center px-4 py-3 text-xs text-gray-500 cursor-pointer"
+                                            onClick={() =>
+                                                handleSort("dayUseUsageCount")
+                                            }
+                                        >
+                                            <span className="flex items-center justify-center">
+                                                時間貸し利用
+                                                <SortIcon field="dayUseUsageCount" />
+                                            </span>
                                         </th>
                                     )}
                                     <th
