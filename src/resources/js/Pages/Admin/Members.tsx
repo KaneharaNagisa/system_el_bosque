@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { router, usePage } from "@inertiajs/react";
 import AdminLayout from "../../Components/Admin/Layout";
+import SortIcon from "../../Components/Admin/SortIcon";
 import type { SharedProps } from "../../types";
 import {
     FaUsers,
@@ -8,9 +9,6 @@ import {
     FaUserPlus,
     FaTrashAlt,
     FaFilter,
-    FaSortAmountDown,
-    FaSortAmountUp,
-    FaSort,
     FaTimes,
     FaEdit,
     FaUser,
@@ -360,16 +358,6 @@ export default function Members({
         pagination.setCurrentPage(1);
     };
 
-    const SortIcon = ({ field }: { field: keyof Member }) => {
-        if (sortField !== field)
-            return <FaSort className="w-3 h-3 text-gray-400 ml-1" />;
-        return sortDir === "asc" ? (
-            <FaSortAmountUp className="w-3 h-3 text-gray-800 ml-1" />
-        ) : (
-            <FaSortAmountDown className="w-3 h-3 text-gray-800 ml-1" />
-        );
-    };
-
     const handleDelete = (dbId: number) => {
         if (confirm("この会員を削除しますか？")) {
             router.delete(`/admin/members/${dbId}`);
@@ -609,7 +597,7 @@ export default function Members({
                                     >
                                         <span className="flex items-center">
                                             利用形態
-                                            <SortIcon field="hasFamily" />
+                                            <SortIcon direction={sortField === "hasFamily" ? sortDir : null} />
                                         </span>
                                     </th>
                                     <th className="text-left px-4 py-3 text-xs text-gray-500">
@@ -623,7 +611,7 @@ export default function Members({
                                     >
                                         <span className="flex items-center justify-center">
                                             宿泊利用
-                                            <SortIcon field="lodgingUsageCount" />
+                                            <SortIcon direction={sortField === "lodgingUsageCount" ? sortDir : null} />
                                         </span>
                                     </th>
                                     {dayUseEnabled && (
@@ -635,7 +623,7 @@ export default function Members({
                                         >
                                             <span className="flex items-center justify-center">
                                                 時間貸し利用
-                                                <SortIcon field="dayUseUsageCount" />
+                                                <SortIcon direction={sortField === "dayUseUsageCount" ? sortDir : null} />
                                             </span>
                                         </th>
                                     )}
@@ -647,7 +635,7 @@ export default function Members({
                                     >
                                         <span className="flex items-center">
                                             登録日
-                                            <SortIcon field="registeredAt" />
+                                            <SortIcon direction={sortField === "registeredAt" ? sortDir : null} />
                                         </span>
                                     </th>
                                     <th className="text-center px-4 py-3 text-xs text-gray-500">

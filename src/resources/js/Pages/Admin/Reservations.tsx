@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { router } from "@inertiajs/react";
 import AdminLayout from "../../Components/Admin/Layout";
+import SortIcon from "../../Components/Admin/SortIcon";
 import AdminPagination, {
     useAdminPagination,
 } from "../../Components/Admin/Pagination";
@@ -1335,132 +1336,92 @@ export default function Reservations({
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("memberName")}
-                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-left px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center">
                                             会員名
-                                            {sortColumn === "memberName" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "memberName" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("checkIn")}
-                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-left px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center">
                                             チェックイン
-                                            {sortColumn === "checkIn" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "checkIn" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("checkOut")}
-                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-left px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center">
                                             チェックアウト
-                                            {sortColumn === "checkOut" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "checkOut" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("nights")}
-                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-center px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center justify-center gap-1">
+                                        <div className="flex items-center justify-center">
                                             泊数
-                                            {sortColumn === "nights" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "nights" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("guests")}
-                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-center px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center justify-center gap-1">
+                                        <div className="flex items-center justify-center">
                                             人数
-                                            {sortColumn === "guests" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "guests" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("totalAmount")}
-                                        className="text-right px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-right px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center justify-end gap-1">
+                                        <div className="flex items-center justify-end">
                                             金額
-                                            {sortColumn === "totalAmount" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "totalAmount" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("discount")}
-                                        className="text-left px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-left px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center">
                                             割引
-                                            {sortColumn === "discount" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "discount" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("supportFee")}
-                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-center px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center justify-center gap-1">
+                                        <div className="flex items-center justify-center">
                                             サービス
-                                            {sortColumn === "supportFee" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "supportFee" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("status")}
-                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-center px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center justify-center gap-1">
+                                        <div className="flex items-center justify-center">
                                             予約状況
-                                            {sortColumn === "status" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "status" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSortClick("payment")}
-                                        className="text-center px-4 py-3 text-xs cursor-pointer select-none font-medium hover:bg-gray-100"
+                                        className="text-center px-4 py-3 text-xs text-gray-500 cursor-pointer"
                                     >
-                                        <div className="flex items-center justify-center gap-1">
+                                        <div className="flex items-center justify-center">
                                             支払状況
-                                            {sortColumn === "payment" && (
-                                                <span className="text-xs">
-                                                    {sortOrder === "asc" ? "▲" : "▼"}
-                                                </span>
-                                            )}
+                                            <SortIcon direction={sortColumn === "payment" ? sortOrder : null} />
                                         </div>
                                     </th>
                                     <th className="text-right px-4 py-3 text-xs text-gray-500">

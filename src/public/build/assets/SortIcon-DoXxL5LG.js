@@ -1,0 +1,1 @@
+import{j as t}from"./app-sQReQ9AM.js";import{Y as s,Z as r,_ as o}from"./index-BPXShP3Z.js";function n({direction:a}){return a===null?t.jsx(s,{className:"w-3 h-3 text-gray-400 ml-1"}):a==="asc"?t.jsx(r,{className:"w-3 h-3 text-gray-800 ml-1"}):t.jsx(o,{className:"w-3 h-3 text-gray-800 ml-1"})}export{n as S};
