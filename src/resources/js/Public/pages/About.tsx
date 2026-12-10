@@ -16,7 +16,7 @@ import {
     FaSmokingBan,
     FaDog,
     FaTrash,
-    FaVolumeMute,
+    FaBug,
     FaFire,
     FaCouch,
     FaUtensils,
@@ -167,7 +167,7 @@ const rules = [
         text: "定員を超えての宿泊はお断りしています。追加ゲストは事前にご相談ください。",
     },
     {
-        icon: <FaVolumeMute size={15} color="#7a4020" />,
+        icon: <FaBug size={15} color="#7a4020" />,
         text: "羽アリやカマドウマなどの虫が出てきた場合、優しくホウキで室外へ出していただきますようお願いいたします。",
     },
 ];
