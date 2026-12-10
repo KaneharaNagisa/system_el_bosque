@@ -89,8 +89,14 @@ private function outputCalendarId(): string
 
 ### 1. 予約枠管理（同期処理）
 
+#### 1-1. 管理画面のGoogleカレンダー同期ボタン（手動実行）
+
 ```
 管理画面 > マスタ管理 > 予約枠管理
+↓
+「Googleカレンダーを同期する」ボタンをクリック
+↓
+AvailabilityController::syncGoogleCalendar() 実行
 ↓
 GoogleCalendarSyncService::sync() 実行
 ↓
@@ -99,14 +105,31 @@ GoogleCalendarSyncService::sync() 実行
 オーナーの予定有無を確認
 ↓
 availabilities テーブルに反映
+↓
+画面に結果を表示
 ```
 
-**処理内容：**
+**実装コード：** AvailabilityController::syncGoogleCalendar()
 
-- 入力カレンダーから予定を読み取り
-- 予定がある日は `manual_blocked` ステータスで登録
-- 予定がない日は既存ブロックを解除
-- 清掃日の復元処理も実施
+#### 1-2. 毎日0時の自動同期処理
+
+```
+毎日 00:00（日本時間）
+↓
+Laravel Schedule実行
+↓
+calendar:sync-google コマンド実行
+↓
+GoogleCalendarSyncService::sync() 実行
+↓
+入力用カレンダー から読み取り
+↓
+availabilities テーブルに反映
+↓
+ログ出力
+```
+
+**実装コード：** routes/console.php
 
 ### 2. 宿泊予約の確定
 
@@ -117,7 +140,7 @@ Reservation::create() または update()
 ↓
 GoogleCalendarSyncService::createReservationEvent() 実行
 ↓
-出力用カレンダー (グループカレンダー) に書き込み
+出力用カレンダー に書き込み
 ↓
 「エルボスケ予約」として登録
 ```
@@ -131,7 +154,7 @@ DayUseReservation::create()
 ↓
 GoogleCalendarSyncService::createDayUseReservationEvent() 実行
 ↓
-出力用カレンダー (グループカレンダー) に書き込み
+出力用カレンダー に書き込み
 ↓
 「エルボスケ 時間貸し [プラン]」として登録
 ```
@@ -150,15 +173,31 @@ docker-compose exec app bash
 php artisan tinker
 > config('services.google_calendar')
 
-# 同期実行テスト
-php artisan app:sync-google-calendar
+# 手動同期テスト
+php artisan calendar:sync-google
+
+# 同期ボタンテスト
+# 管理画面 > マスタ管理 > 予約枠管理 > 「Googleカレンダーを同期する」をクリック
 ```
 
 ### 動作確認チェックリスト
 
-- [ ] 入力カレンダーから予定を正しく読み取れるか
-- [ ] 出力カレンダーに予約を正しく書き込めるか
-- [ ] 予約枠管理画面で入力カレンダーの予定がブロックされているか
+#### 予約枠管理（入力カレンダー）
+
+- [ ] 管理画面の同期ボタンで入力カレンダーから予定を正しく読み取れるか
+- [ ] 入力カレンダーの予定がある日は `manual_blocked` ステータスで表示されるか
+- [ ] 入力カレンダーの予定がない日は `available` ステータスに戻るか
+- [ ] 毎日0時に自動同期が実行されているか（ログ確認）
+
+#### 予約書き込み（出力カレンダー）
+
+- [ ] 宿泊予約確定時に出力カレンダーに「エルボスケ予約」として表示されるか
+- [ ] 時間貸し予約確定時に出力カレンダーに「エルボスケ 時間貸し」として表示されるか
+- [ ] 予約をキャンセルした場合、出力カレンダーから削除されるか
+
+#### 両カレンダー間の同期
+
+- [ ] 予約枠管理で入力カレンダーの予定がブロックされているか
 - [ ] Google Calendarで出力カレンダーに予約が表示されているか
 - [ ] 既存の宿泊予約が影響を受けていないか
 - [ ] 既存の時間貸し予約が影響を受けていないか
@@ -175,7 +214,7 @@ php artisan app:sync-google-calendar
 
 ```bash
 # Google Calendar APIで確認
-curl "" \
+curl "https://www.googleapis.com/calendar/v3/calendars/deepjapan%40gmail.com" \
   -H "Authorization: Bearer ${ACCESS_TOKEN}"
 ```
 
@@ -183,6 +222,7 @@ curl "" \
 
 1. `.env` の `GOOGLE_CALENDAR_INPUT_ID` を確認
 2. Google Calendar 設定で、使用されているサービスアカウントに読み取り権限があるか確認
+3. ログを確認：`storage/logs/laravel-*.log`
 
 ### 出力カレンダーに書き込めない
 
@@ -199,6 +239,21 @@ curl "" \
 
 1. `.env` の `GOOGLE_CALENDAR_OUTPUT_ID` を確認
 2. Google Calendar 設定で、使用されているサービスアカウントに書き込み権限があるか確認
+3. ログを確認：`storage/logs/laravel-*.log`
+
+### 同期処理がエラーになる
+
+**ログを確認：**
+
+```bash
+docker-compose exec app tail -f storage/logs/laravel-*.log
+```
+
+**よくあるエラー：**
+
+- `入力用Google Calendar IDが設定されていません。` → `.env` の `GOOGLE_CALENDAR_INPUT_ID` を確認
+- `出力用Google Calendar IDが設定されていません。` → `.env` の `GOOGLE_CALENDAR_OUTPUT_ID` を確認
+- `Google Calendarのアクセストークンを取得できませんでした。` → リフレッシュトークンの有効性を確認
 
 ---
 
@@ -220,6 +275,10 @@ curl "" \
    - 入力カレンダーが読めない場合：同期処理が中断
    - 出力カレンダーへの書き込みが失敗：ログに記録、後の同期で再試行
 
+5. **スケジューラーの実行**
+   - 毎日0時の自動同期には、Laravel Scheduler が実行中である必要あり
+   - 本番環境では Cron を設定：`* * * * * cd /path/to/project && php artisan schedule:run >> /dev/null 2>&1`
+
 ---
 
 ## 関連ファイル
@@ -227,13 +286,19 @@ curl "" \
 - [.env](../src/.env) - 環境設定
 - [config/services.php](../src/config/services.php) - Google Calendar設定
 - [app/Services/GoogleCalendarSyncService.php](../src/app/Services/GoogleCalendarSyncService.php) - メイン実装
-- [obsidian_system_el_bosque/01_project_spec/admin/project_spec_common_admin.md](../obsidian_system_el_bosque/01_project_spec/admin/project_spec_common_admin.md) - 管理画面仕様
+- [app/Http/Controllers/Admin/AvailabilityController.php](../src/app/Http/Controllers/Admin/AvailabilityController.php) - 管理画面コントローラー
+- [routes/console.php](../src/routes/console.php) - コンソールコマンド定義
 
 ---
 
 ## 変更履歴
 
-**2026年12月10日**
+**2026年12月10日 - v2.0**
+
+- 管理画面の同期ボタンと毎日0時の自動同期処理を入出力分離対応に統合
+- テスト方法とトラブルシューティングを追加
+
+**2026年12月10日 - v1.0**
 
 - 入出力カレンダー分離対応を実装
 - 環境設定とサービス層の修正完了
