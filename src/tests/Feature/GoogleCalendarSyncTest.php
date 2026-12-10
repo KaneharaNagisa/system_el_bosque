@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -791,6 +792,77 @@ class GoogleCalendarSyncTest extends TestCase
         $this->assertNull($reservation->google_calendar_event_id);
         Http::assertSent(fn ($request) => $request->method() === 'DELETE'
             && str_ends_with($request->url(), '/events/google-event-2'));
+    }
+
+    #[DataProvider('deletedEventResponseCases')]
+    public function test_admin_cancellation_handles_deleted_reservation_events(int $status): void
+    {
+        config()->set('services.google_calendar.calendar_id', 'primary');
+        $admin = Admin::create(['name' => '管理者', 'email' => 'admin@example.com', 'password' => 'password']);
+        $reservation = Reservation::create([
+            'reservation_code' => 'RSV-DELETE-STATUS',
+            'user_id' => User::factory()->create()->id,
+            'check_in' => '2026-09-20',
+            'check_out' => '2026-09-23',
+            'guests' => 2,
+            'status' => 'confirmed',
+            'google_calendar_event_id' => 'google-event-2',
+        ]);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/calendars/*/events/*' => Http::response([], $status),
+        ]);
+
+        $response = $this->withSession(['admin_user' => $admin->id])
+            ->patch("/admin/reservations/{$reservation->id}", ['status' => 'cancelled']);
+
+        if ($status === 500) {
+            $response->assertStatus(500);
+            $this->assertSame('confirmed', $reservation->fresh()->status);
+            $this->assertSame('google-event-2', $reservation->fresh()->google_calendar_event_id);
+        } else {
+            $response->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame('cancelled', $reservation->fresh()->status);
+            $this->assertNull($reservation->fresh()->google_calendar_event_id);
+        }
+    }
+
+    #[DataProvider('deletedEventResponseCases')]
+    public function test_day_use_deletion_handles_deleted_events(int $status): void
+    {
+        config()->set('services.google_calendar.calendar_id', 'primary');
+        $reservation = DayUseReservation::create([
+            'reservation_code' => 'DAY-DELETE-STATUS',
+            'user_id' => User::factory()->create()->id,
+            'guest_name' => '会員',
+            'use_date' => '2026-09-20',
+            'plan' => 'morning',
+            'status' => 'confirmed',
+            'google_calendar_event_id' => 'day-use-event-1',
+        ]);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'access-token']),
+            'www.googleapis.com/calendar/v3/calendars/*/events/*' => Http::response([], $status),
+        ]);
+
+        try {
+            app(GoogleCalendarSyncService::class)->deleteDayUseReservationEvent($reservation);
+            $this->assertNotSame(500, $status);
+            $this->assertNull($reservation->fresh()->google_calendar_event_id);
+        } catch (RequestException $exception) {
+            $this->assertSame(500, $status);
+            $this->assertSame(500, $exception->response->status());
+            $this->assertSame('day-use-event-1', $reservation->fresh()->google_calendar_event_id);
+        }
+    }
+
+    public static function deletedEventResponseCases(): array
+    {
+        return [
+            'not found' => [404],
+            'already deleted' => [410],
+            'server error' => [500],
+        ];
     }
 
     public function test_it_creates_and_deletes_a_day_use_reservation_event(): void

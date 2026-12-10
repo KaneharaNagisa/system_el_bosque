@@ -253,7 +253,7 @@ class GoogleCalendarSyncService
             $this->eventsUrl().'/'.rawurlencode($reservation->google_calendar_event_id),
         );
 
-        if (! $response->successful() && $response->status() !== 404) {
+        if (! $response->successful() && ! in_array($response->status(), [404, 410], true)) {
             $response->throw();
         }
 
@@ -310,7 +310,7 @@ class GoogleCalendarSyncService
             $this->eventsUrl().'/'.rawurlencode($reservation->google_calendar_event_id),
         );
 
-        if (! $response->successful() && $response->status() !== 404) {
+        if (! $response->successful() && ! in_array($response->status(), [404, 410], true)) {
             $response->throw();
         }
 
