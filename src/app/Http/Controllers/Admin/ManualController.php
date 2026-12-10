@@ -35,6 +35,16 @@ class ManualController extends Controller
             'target'  => ['required', 'in:front,admin'],
             'content' => ['required', 'string'],
             'status'  => ['required', 'in:published,draft'],
+        ], [
+            'title.required' => 'タイトルを入力してください。',
+            'title.string' => 'タイトルは文字で入力してください。',
+            'title.max' => 'タイトルは255文字以内で入力してください。',
+            'target.required' => '対象を選択してください。',
+            'target.in' => '対象の選択内容が正しくありません。',
+            'content.required' => '内容を入力してください。',
+            'content.string' => '内容は文字で入力してください。',
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
         ]);
 
         Manual::create($request->only('title', 'target', 'content', 'status'));
@@ -49,6 +59,16 @@ class ManualController extends Controller
             'target'  => ['required', 'in:front,admin'],
             'content' => ['required', 'string'],
             'status'  => ['required', 'in:published,draft'],
+        ], [
+            'title.required' => 'タイトルを入力してください。',
+            'title.string' => 'タイトルは文字で入力してください。',
+            'title.max' => 'タイトルは255文字以内で入力してください。',
+            'target.required' => '対象を選択してください。',
+            'target.in' => '対象の選択内容が正しくありません。',
+            'content.required' => '内容を入力してください。',
+            'content.string' => '内容は文字で入力してください。',
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
         ]);
 
         Manual::findOrFail($id)->update($request->only('title', 'target', 'content', 'status'));

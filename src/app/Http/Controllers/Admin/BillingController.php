@@ -106,6 +106,20 @@ class BillingController extends Controller
             'ticket_count' => ['required', 'integer', 'min:1'],
             'amount' => ['required', 'integer', 'min:0'],
             'note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'member_db_id.required' => '会員を選択してください。',
+            'member_db_id.integer' => '会員IDは整数で入力してください。',
+            'member_db_id.exists' => '指定された会員は存在しません。',
+            'paid_at.required' => '支払い日を入力してください。',
+            'paid_at.date' => '支払い日は有効な日付を入力してください。',
+            'ticket_count.required' => '回数券枚数を入力してください。',
+            'ticket_count.integer' => '回数券枚数は整数で入力してください。',
+            'ticket_count.min' => '回数券枚数は1枚以上で入力してください。',
+            'amount.required' => '金額を入力してください。',
+            'amount.integer' => '金額は整数で入力してください。',
+            'amount.min' => '金額は0以上で入力してください。',
+            'note.string' => '備考は文字で入力してください。',
+            'note.max' => '備考は1000文字以内で入力してください。',
         ]);
 
         Billing::create([
@@ -130,6 +144,9 @@ class BillingController extends Controller
     {
         $request->validate([
             'status' => ['required', 'in:paid,unpaid,refunded,partial'],
+        ], [
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
         ]);
 
         $billing = Billing::findOrFail($id);
@@ -144,6 +161,13 @@ class BillingController extends Controller
             'adjustment'         => ['required', 'integer'],
             'adjustment_note'    => ['nullable', 'string', 'max:255'],
             'adjustment_rule_id' => ['nullable', 'string', 'max:20'],
+        ], [
+            'adjustment.required' => '調整額を入力してください。',
+            'adjustment.integer' => '調整額は整数で入力してください。',
+            'adjustment_note.string' => '調整備考は文字で入力してください。',
+            'adjustment_note.max' => '調整備考は255文字以内で入力してください。',
+            'adjustment_rule_id.string' => '調整ルールIDは文字で入力してください。',
+            'adjustment_rule_id.max' => '調整ルールIDは20文字以内で入力してください。',
         ]);
 
         $billing = Billing::findOrFail($id);

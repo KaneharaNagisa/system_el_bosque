@@ -34,6 +34,20 @@ class CancelPolicyController extends Controller
             'label'       => ['required', 'string', 'max:255'],
             'chargeRate'  => ['required', 'integer', 'min:0', 'max:100'],
             'description' => ['required', 'string', 'max:255'],
+        ], [
+            'daysBefore.required' => 'キャンセル期限日数を入力してください。',
+            'daysBefore.integer' => 'キャンセル期限日数は整数で入力してください。',
+            'daysBefore.min' => 'キャンセル期限日数は0以上を入力してください。',
+            'label.required' => 'ラベルを入力してください。',
+            'label.string' => 'ラベルは文字で入力してください。',
+            'label.max' => 'ラベルは255文字以内で入力してください。',
+            'chargeRate.required' => 'キャンセル料率を入力してください。',
+            'chargeRate.integer' => 'キャンセル料率は整数で入力してください。',
+            'chargeRate.min' => 'キャンセル料率は0以上を入力してください。',
+            'chargeRate.max' => 'キャンセル料率は100以下を入力してください。',
+            'description.required' => '説明を入力してください。',
+            'description.string' => '説明は文字で入力してください。',
+            'description.max' => '説明は255文字以内で入力してください。',
         ]);
 
         CancelPolicy::create([
@@ -53,6 +67,20 @@ class CancelPolicyController extends Controller
             'label'       => ['required', 'string', 'max:255'],
             'chargeRate'  => ['required', 'integer', 'min:0', 'max:100'],
             'description' => ['required', 'string', 'max:255'],
+        ], [
+            'daysBefore.required' => 'キャンセル期限日数を入力してください。',
+            'daysBefore.integer' => 'キャンセル期限日数は整数で入力してください。',
+            'daysBefore.min' => 'キャンセル期限日数は0以上を入力してください。',
+            'label.required' => 'ラベルを入力してください。',
+            'label.string' => 'ラベルは文字で入力してください。',
+            'label.max' => 'ラベルは255文字以内で入力してください。',
+            'chargeRate.required' => 'キャンセル料率を入力してください。',
+            'chargeRate.integer' => 'キャンセル料率は整数で入力してください。',
+            'chargeRate.min' => 'キャンセル料率は0以上を入力してください。',
+            'chargeRate.max' => 'キャンセル料率は100以下を入力してください。',
+            'description.required' => '説明を入力してください。',
+            'description.string' => '説明は文字で入力してください。',
+            'description.max' => '説明は255文字以内で入力してください。',
         ]);
 
         CancelPolicy::findOrFail($id)->update([

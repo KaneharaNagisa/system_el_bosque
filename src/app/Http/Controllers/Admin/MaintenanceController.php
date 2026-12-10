@@ -58,6 +58,23 @@ class MaintenanceController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:1000'],
             'scope' => ['required', 'in:all,accommodation,dayuse'],
+        ], [
+            'is_active.required' => 'メンテナンスモードを選択してください。',
+            'is_active.boolean' => 'メンテナンスモードの値が正しくありません。',
+            'maintenance_type.required' => 'メンテナンスタイプを選択してください。',
+            'maintenance_type.in' => 'メンテナンスタイプの選択内容が正しくありません。',
+            'start_time.date_format' => 'メンテナンス開始時刻はY-m-d H:i形式で入力してください。',
+            'start_time.required_if' => 'スケジュール済みメンテナンスの場合は開始時刻を入力してください。',
+            'end_time.date_format' => 'メンテナンス終了時刻はY-m-d H:i形式で入力してください。',
+            'end_time.required_if' => 'スケジュール済みメンテナンスの場合は終了時刻を入力してください。',
+            'end_time.after' => 'メンテナンス終了時刻は開始時刻より後の時刻を入力してください。',
+            'reason.string' => 'メンテナンス理由は文字で入力してください。',
+            'reason.max' => 'メンテナンス理由は255文字以内で入力してください。',
+            'message.required' => 'メッセージを入力してください。',
+            'message.string' => 'メッセージは文字で入力してください。',
+            'message.max' => 'メッセージは1000文字以内で入力してください。',
+            'scope.required' => '対象スコープを選択してください。',
+            'scope.in' => '対象スコープの選択内容が正しくありません。',
         ]);
 
         $maintenance = Maintenance::first() ?? new Maintenance();

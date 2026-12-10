@@ -45,6 +45,21 @@ class AccountController extends Controller
                     'regex:/[\p{P}\p{S}]/u',
                 ]),
             ],
+        ], [
+            'name.required' => '名前を入力してください。',
+            'name.string' => '名前は文字で入力してください。',
+            'name.max' => '名前は255文字以内で入力してください。',
+            'email.required' => 'メールアドレスを入力してください。',
+            'email.email' => 'メールアドレスは有効な形式で入力してください。',
+            'email.unique' => 'このメールアドレスは既に使用されています。',
+            'role.required' => 'ロールを選択してください。',
+            'role.in' => 'ロールの選択内容が正しくありません。',
+            'password.required' => 'パスワードを入力してください。',
+            'password.min' => 'パスワードは8文字以上で入力してください。',
+            'password.mixed' => 'パスワードには大文字と小文字の英字を含めてください。',
+            'password.numbers' => 'パスワードには数字を含めてください。',
+            'password.symbols' => 'パスワードには記号を含めてください。',
+            'password.regex' => 'パスワードには大文字・小文字の英字、数字、記号を含めてください。',
         ]);
 
         Admin::create([
@@ -72,6 +87,20 @@ class AccountController extends Controller
                     'regex:/[\p{P}\p{S}]/u',
                 ]),
             ],
+        ], [
+            'name.required' => '名前を入力してください。',
+            'name.string' => '名前は文字で入力してください。',
+            'name.max' => '名前は255文字以内で入力してください。',
+            'email.required' => 'メールアドレスを入力してください。',
+            'email.email' => 'メールアドレスは有効な形式で入力してください。',
+            'email.unique' => 'このメールアドレスは既に使用されています。',
+            'role.required' => 'ロールを選択してください。',
+            'role.in' => 'ロールの選択内容が正しくありません。',
+            'password.min' => 'パスワードは8文字以上で入力してください。',
+            'password.mixed' => 'パスワードには大文字と小文字の英字を含めてください。',
+            'password.numbers' => 'パスワードには数字を含めてください。',
+            'password.symbols' => 'パスワードには記号を含めてください。',
+            'password.regex' => 'パスワードには大文字・小文字の英字、数字、記号を含めてください。',
         ]);
 
         $data = $request->only('name', 'email', 'role');

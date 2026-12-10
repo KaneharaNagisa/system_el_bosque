@@ -233,6 +233,11 @@ class MemberAuthController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
             'redirect' => ['nullable', 'string'],
+        ], [
+            'email.required' => 'メールアドレスを入力してください。',
+            'email.email' => '正しい形式のメールアドレスを入力してください。',
+            'password.required' => 'パスワードを入力してください。',
+            'password.string' => 'パスワードは文字で入力してください。',
         ]);
 
         $guard = Auth::guard($this->guardName($request));

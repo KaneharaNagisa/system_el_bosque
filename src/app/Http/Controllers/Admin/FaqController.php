@@ -36,6 +36,17 @@ class FaqController extends Controller
             'answer'   => ['required', 'string'],
             'order'    => ['integer', 'min:0'],
             'isActive' => ['boolean'],
+        ], [
+            'category.required' => 'カテゴリを入力してください。',
+            'category.string' => 'カテゴリは文字で入力してください。',
+            'category.max' => 'カテゴリは255文字以内で入力してください。',
+            'question.required' => '質問を入力してください。',
+            'question.string' => '質問は文字で入力してください。',
+            'answer.required' => '回答を入力してください。',
+            'answer.string' => '回答は文字で入力してください。',
+            'order.integer' => '表示順は整数で入力してください。',
+            'order.min' => '表示順は0以上を入力してください。',
+            'isActive.boolean' => '公開状況の値が正しくありません。',
         ]);
 
         Faq::create([
@@ -57,6 +68,17 @@ class FaqController extends Controller
             'answer'   => ['required', 'string'],
             'order'    => ['integer', 'min:0'],
             'isActive' => ['boolean'],
+        ], [
+            'category.required' => 'カテゴリを入力してください。',
+            'category.string' => 'カテゴリは文字で入力してください。',
+            'category.max' => 'カテゴリは255文字以内で入力してください。',
+            'question.required' => '質問を入力してください。',
+            'question.string' => '質問は文字で入力してください。',
+            'answer.required' => '回答を入力してください。',
+            'answer.string' => '回答は文字で入力してください。',
+            'order.integer' => '表示順は整数で入力してください。',
+            'order.min' => '表示順は0以上を入力してください。',
+            'isActive.boolean' => '公開状況の値が正しくありません。',
         ]);
 
         Faq::findOrFail($id)->update([

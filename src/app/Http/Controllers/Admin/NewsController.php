@@ -39,6 +39,19 @@ class NewsController extends Controller
             'status'       => ['required', 'in:published,draft'],
             'publish_date' => ['nullable', 'date'],
             'is_day_use_target' => ['required', 'boolean'],
+        ], [
+            'title.required' => 'タイトルを入力してください。',
+            'title.string' => 'タイトルは文字で入力してください。',
+            'title.max' => 'タイトルは255文字以内で入力してください。',
+            'content.required' => '内容を入力してください。',
+            'content.string' => '内容は文字で入力してください。',
+            'target.required' => '表示対象を選択してください。',
+            'target.in' => '表示対象の選択内容が正しくありません。',
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
+            'publish_date.date' => '公開日は有効な日付を入力してください。',
+            'is_day_use_target.required' => '時間貸し表示対象を選択してください。',
+            'is_day_use_target.boolean' => '時間貸し表示対象の値が正しくありません。',
         ]);
 
         News::create($request->only('title', 'content', 'target', 'is_day_use_target', 'status', 'publish_date'));
@@ -55,6 +68,19 @@ class NewsController extends Controller
             'status'       => ['required', 'in:published,draft'],
             'publish_date' => ['nullable', 'date'],
             'is_day_use_target' => ['required', 'boolean'],
+        ], [
+            'title.required' => 'タイトルを入力してください。',
+            'title.string' => 'タイトルは文字で入力してください。',
+            'title.max' => 'タイトルは255文字以内で入力してください。',
+            'content.required' => '内容を入力してください。',
+            'content.string' => '内容は文字で入力してください。',
+            'target.required' => '表示対象を選択してください。',
+            'target.in' => '表示対象の選択内容が正しくありません。',
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
+            'publish_date.date' => '公開日は有効な日付を入力してください。',
+            'is_day_use_target.required' => '時間貸し表示対象を選択してください。',
+            'is_day_use_target.boolean' => '時間貸し表示対象の値が正しくありません。',
         ]);
 
         News::findOrFail($id)->update($request->only('title', 'content', 'target', 'is_day_use_target', 'status', 'publish_date'));

@@ -130,6 +130,21 @@ class PublicSiteController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'category' => ['required', 'string', 'max:100'],
             'message' => ['required', 'string', 'max:5000'],
+        ], [
+            'name.required' => 'お名前を入力してください。',
+            'name.string' => 'お名前は文字で入力してください。',
+            'name.max' => 'お名前は255文字以内で入力してください。',
+            'email.required' => 'メールアドレスを入力してください。',
+            'email.email' => 'メールアドレスは有効な形式で入力してください。',
+            'email.max' => 'メールアドレスは255文字以内で入力してください。',
+            'phone.string' => '電話番号は文字で入力してください。',
+            'phone.max' => '電話番号は50文字以内で入力してください。',
+            'category.required' => 'お問い合わせの種類を選択してください。',
+            'category.string' => 'お問い合わせの種類は文字で入力してください。',
+            'category.max' => 'お問い合わせの種類は100文字以内で入力してください。',
+            'message.required' => 'お問い合わせの内容を入力してください。',
+            'message.string' => 'お問い合わせの内容は文字で入力してください。',
+            'message.max' => 'お問い合わせの内容は5000文字以内で入力してください。',
         ]);
 
         Contact::create([

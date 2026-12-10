@@ -21,6 +21,8 @@ class DayUseReservationController extends Controller
             'plan' => ['required', 'in:morning,afternoon,full_day'],
             'termsAccepted' => ['accepted'],
         ], [
+            'plan.required' => 'プランを選択してください。',
+            'plan.in' => 'プランの選択内容が正しくありません。',
             'termsAccepted.accepted' => '時間貸し利用規約に同意してください。',
         ]);
         $japanNow = now('Asia/Tokyo');

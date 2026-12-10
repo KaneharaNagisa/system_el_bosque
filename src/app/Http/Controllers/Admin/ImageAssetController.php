@@ -70,7 +70,11 @@ class ImageAssetController extends Controller
     public function upload(Request $request, string $key): JsonResponse|RedirectResponse
     {
         abort_unless(collect(self::ASSETS)->contains('key', $key), 404);
-        $request->validate(['image' => ['required', 'image', 'max:10240']]);
+        $request->validate(['image' => ['required', 'image', 'max:10240']], [
+            'image.required' => '画像を選択してください。',
+            'image.image' => '画像は有効な画像ファイルを選択してください。',
+            'image.max' => '画像は10MB以下を選択してください。',
+        ]);
 
         $asset = ImageAsset::firstOrNew(['key' => $key]);
         [$path, $variants] = $this->imageStorage->storeVariants($request->file('image'), $key);
@@ -97,6 +101,14 @@ class ImageAssetController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:10240'],
+        ], [
+            'title.required' => 'タイトルを入力してください。',
+            'title.string' => 'タイトルは文字で入力してください。',
+            'title.max' => 'タイトルは255文字以内で入力してください。',
+            'image.required' => '画像を選択してください。',
+            'image.image' => '画像は有効な画像ファイルを選択してください。',
+            'image.mimes' => '画像は jpg, jpeg, png, webp, gif 形式で選択してください。',
+            'image.max' => '画像は10MB以下を選択してください。',
         ]);
 
         $item = FacilityGalleryItem::create([
@@ -116,6 +128,10 @@ class ImageAssetController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
+        ], [
+            'title.required' => 'タイトルを入力してください。',
+            'title.string' => 'タイトルは文字で入力してください。',
+            'title.max' => 'タイトルは255文字以内で入力してください。',
         ]);
 
         $item = FacilityGalleryItem::findOrFail($id);
@@ -128,6 +144,11 @@ class ImageAssetController extends Controller
     {
         $request->validate([
             'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:10240'],
+        ], [
+            'image.required' => '画像を選択してください。',
+            'image.image' => '画像は有効な画像ファイルを選択してください。',
+            'image.mimes' => '画像は jpg, jpeg, png, webp, gif 形式で選択してください。',
+            'image.max' => '画像は10MB以下を選択してください。',
         ]);
 
         $item = FacilityGalleryItem::findOrFail($id);
@@ -155,6 +176,13 @@ class ImageAssetController extends Controller
         $validated = $request->validate([
             'ids' => ['required', 'array'],
             'ids.*' => ['required', 'integer', 'distinct', 'exists:facility_gallery_items,id'],
+        ], [
+            'ids.required' => 'ギャラリーのIDが必要です。',
+            'ids.array' => 'ギャラリーのIDは配列である必要があります。',
+            'ids.*.required' => 'ギャラリーのIDは必須です。',
+            'ids.*.integer' => 'ギャラリーのIDは整数である必要があります。',
+            'ids.*.distinct' => 'ギャラリーのIDに重複があります。',
+            'ids.*.exists' => 'ギャラリーのIDが見つかりません。',
         ]);
         $ids = array_map('intval', $validated['ids']);
         $currentIds = FacilityGalleryItem::query()

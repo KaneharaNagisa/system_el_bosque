@@ -88,6 +88,11 @@ class AvailabilityController extends Controller
         $request->validate([
             'date' => ['required', 'date'],
             'status' => ['required', 'in:available,booked,cleaning,closed,offseason,manual_blocked'],
+        ], [
+            'date.required' => '日付を入力してください。',
+            'date.date' => '日付は有効な日付を入力してください。',
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
         ]);
 
         DB::transaction(function () use ($request) {
@@ -110,6 +115,12 @@ class AvailabilityController extends Controller
         $validated = $request->validate([
             'start' => ['required', 'date'],
             'end' => ['required', 'date', 'after_or_equal:start'],
+        ], [
+            'start.required' => '開始日を入力してください。',
+            'start.date' => '開始日は有効な日付を入力してください。',
+            'end.required' => '終了日を入力してください。',
+            'end.date' => '終了日は有効な日付を入力してください。',
+            'end.after_or_equal' => '終了日は開始日以降の日付を入力してください。',
         ]);
 
         $timezone = config('services.google_calendar.timezone') ?: 'Asia/Tokyo';

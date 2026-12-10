@@ -154,6 +154,9 @@ class DayUseReservationController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', 'in:confirmed,cancelled,noshow'],
+        ], [
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
         ]);
 
         $reservation = DayUseReservation::findOrFail($id);
@@ -187,6 +190,9 @@ class DayUseReservationController extends Controller
     {
         $validated = $request->validate([
             'payment_status' => ['required', 'in:unpaid,paid,refunded'],
+        ], [
+            'payment_status.required' => '支払い状況を選択してください。',
+            'payment_status.in' => '支払い状況の選択内容が正しくありません。',
         ]);
 
         DayUseReservation::findOrFail($id)->update([

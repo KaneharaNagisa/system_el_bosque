@@ -27,7 +27,7 @@ class NearbyInformationController extends Controller
     public function store(Request $request, string $type): RedirectResponse
     {
         $type = $this->validatedType($type);
-        $validated = $request->validate($this->rules($type));
+        $validated = $request->validate($this->rules($type), $this->messages($type));
         $item = NearbyInformationItem::create([
             ...$this->mapInput($validated, $type),
             'sort_order' => ((int) NearbyInformationItem::query()->where('type', $type)->max('sort_order')) + 1,
@@ -47,7 +47,7 @@ class NearbyInformationController extends Controller
     public function update(Request $request, string $type, int $id): RedirectResponse
     {
         $type = $this->validatedType($type);
-        $validated = $request->validate($this->rules($type));
+        $validated = $request->validate($this->rules($type), $this->messages($type));
         $item = NearbyInformationItem::query()->where('type', $type)->findOrFail($id);
         $oldPath = $item->image_path;
         $oldVariants = $item->variants ?? [];
@@ -86,6 +86,13 @@ class NearbyInformationController extends Controller
         $validated = $request->validate([
             'ids' => ['required', 'array'],
             'ids.*' => ['required', 'integer', 'distinct', 'exists:nearby_information_items,id'],
+        ], [
+            'ids.required' => '並び順の情報が必要です。',
+            'ids.array' => '並び順は配列である必要があります。',
+            'ids.*.required' => '各IDは必須です。',
+            'ids.*.integer' => '各IDは整数である必要があります。',
+            'ids.*.distinct' => 'IDに重複があります。',
+            'ids.*.exists' => '存在しないIDが含まれています。',
         ]);
         $ids = array_map('intval', $validated['ids']);
         $currentIds = NearbyInformationItem::query()
@@ -167,6 +174,45 @@ class NearbyInformationController extends Controller
             'icon' => ['nullable', 'string', 'max:32'],
             'category' => ['nullable', 'string', 'max:255'],
             'distance' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    private function messages(string $type): array
+    {
+        $messages = [
+            'name.required' => '名前を入力してください。',
+            'name.string' => '名前は文字で入力してください。',
+            'name.max' => '名前は255文字以内で入力してください。',
+            'description.required' => '説明を入力してください。',
+            'description.string' => '説明は文字で入力してください。',
+            'description.max' => '説明は5000文字以内で入力してください。',
+            'image.image' => '画像は有効な画像ファイルを選択してください。',
+            'image.mimes' => '画像は jpg, jpeg, png, webp, gif 形式で選択してください。',
+            'image.max' => '画像は10MB以下を選択してください。',
+        ];
+
+        if ($type === 'onsen') {
+            return $messages + [
+                'subtitle.string' => 'サブタイトルは文字で入力してください。',
+                'subtitle.max' => 'サブタイトルは255文字以内で入力してください。',
+                'operatingHours.string' => '営業時間は文字で入力してください。',
+                'operatingHours.max' => '営業時間は255文字以内で入力してください。',
+                'price.string' => '価格は文字で入力してください。',
+                'price.max' => '価格は255文字以内で入力してください。',
+                'closedDays.string' => '定休日は文字で入力してください。',
+                'closedDays.max' => '定休日は255文字以内で入力してください。',
+                'websiteUrl.url' => 'ウェブサイトのURLは有効なURLを入力してください。',
+                'websiteUrl.max' => 'ウェブサイトのURLは2048文字以内で入力してください。',
+            ];
+        }
+
+        return $messages + [
+            'icon.string' => 'アイコンは文字で入力してください。',
+            'icon.max' => 'アイコンは32文字以内で入力してください。',
+            'category.string' => 'カテゴリは文字で入力してください。',
+            'category.max' => 'カテゴリは255文字以内で入力してください。',
+            'distance.string' => '距離は文字で入力してください。',
+            'distance.max' => '距離は255文字以内で入力してください。',
         ];
     }
 

@@ -22,6 +22,11 @@ class AuthController extends Controller
         $request->validate([
             'email'    => ['required', 'email'],
             'password' => ['required', 'min:6'],
+        ], [
+            'email.required' => 'メールアドレスを入力してください。',
+            'email.email' => 'メールアドレスは有効な形式で入力してください。',
+            'password.required' => 'パスワードを入力してください。',
+            'password.min' => 'パスワードは6文字以上で入力してください。',
         ]);
 
         $admin = Admin::where('email', $request->email)->first();

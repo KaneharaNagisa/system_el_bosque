@@ -30,6 +30,10 @@ class ReservationController extends Controller
             'stay_from' => ['nullable', 'date_format:Y-m-d'],
             'stay_to' => ['nullable', 'date_format:Y-m-d'],
             'payment' => ['nullable', 'in:paid,unpaid,refunded'],
+        ], [
+            'stay_from.date_format' => '宿泊開始日はY-m-d形式で入力してください。',
+            'stay_to.date_format' => '宿泊終了日はY-m-d形式で入力してください。',
+            'payment.in' => '支払い状況の選択内容が正しくありません。',
         ]);
 
         $pricingSetting = PricingSetting::current();
@@ -172,6 +176,47 @@ class ReservationController extends Controller
             'transfer_surcharge' => ['required', 'integer'],
             'experiences_total' => ['required', 'integer'],
             'deposit' => ['required', 'integer'],
+        ], [
+            'member_db_id.required' => '会員を選択してください。',
+            'member_db_id.integer' => '会員IDは整数で入力してください。',
+            'member_db_id.exists' => '指定された会員は存在しません。',
+            'check_in.required' => 'チェックイン日を入力してください。',
+            'check_in.date' => 'チェックイン日は有効な日付を入力してください。',
+            'check_out.required' => 'チェックアウト日を入力してください。',
+            'check_out.date' => 'チェックアウト日は有効な日付を入力してください。',
+            'check_out.after' => 'チェックアウト日はチェックイン日より後の日付を入力してください。',
+            'guests.required' => 'ゲスト数を入力してください。',
+            'guests.integer' => 'ゲスト数は整数で入力してください。',
+            'guests.min' => 'ゲスト数は1人以上を入力してください。',
+            'guests.max' => 'ゲスト数は10人以下で入力してください。',
+            'has_pet.required' => 'ペット情報を選択してください。',
+            'has_pet.in' => 'ペット情報の選択内容が正しくありません。',
+            'pet_breed.string' => 'ペット種は文字で入力してください。',
+            'pet_breed.max' => 'ペット種は100文字以内で入力してください。',
+            'support_fee.required' => 'サポート料金を選択してください。',
+            'support_fee.boolean' => 'サポート料金の値が正しくありません。',
+            'experiences.array' => '体験オプションは配列で入力してください。',
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
+            'payment.required' => '支払い状況を選択してください。',
+            'payment.in' => '支払い状況の選択内容が正しくありません。',
+            'note.string' => '備考は文字で入力してください。',
+            'note.max' => '備考は1000文字以内で入力してください。',
+            'adjustment.integer' => '調整額は整数で入力してください。',
+            'adjustment_note.string' => '調整備考は文字で入力してください。',
+            'adjustment_note.max' => '調整備考は255文字以内で入力してください。',
+            'adjustment_rule_id.string' => '調整ルールIDは文字で入力してください。',
+            'adjustment_rule_id.max' => '調整ルールIDは20文字以内で入力してください。',
+            'pet_fee.required' => 'ペット料金を入力してください。',
+            'pet_fee.integer' => 'ペット料金は整数で入力してください。',
+            'support_fee_amount.required' => 'サポート料金を入力してください。',
+            'support_fee_amount.integer' => 'サポート料金は整数で入力してください。',
+            'transfer_surcharge.required' => '送迎料金を入力してください。',
+            'transfer_surcharge.integer' => '送迎料金は整数で入力してください。',
+            'experiences_total.required' => '体験オプション合計を入力してください。',
+            'experiences_total.integer' => '体験オプション合計は整数で入力してください。',
+            'deposit.required' => 'デポジット金額を入力してください。',
+            'deposit.integer' => 'デポジット金額は整数で入力してください。',
         ]);
 
         $reservation = DB::transaction(function () use ($request) {
@@ -292,6 +337,9 @@ class ReservationController extends Controller
     {
         $request->validate([
             'status' => ['required', 'in:pending,confirmed,cancelled,noshow'],
+        ], [
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
         ]);
 
         $reservation = Reservation::findOrFail($id);

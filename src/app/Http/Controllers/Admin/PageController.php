@@ -34,6 +34,14 @@ class PageController extends Controller
             'title'   => ['required', 'string', 'max:255'],
             'content' => ['required', 'string'],
             'status'  => ['required', 'in:published,draft'],
+        ], [
+            'title.required' => 'タイトルを入力してください。',
+            'title.string' => 'タイトルは文字で入力してください。',
+            'title.max' => 'タイトルは255文字以内で入力してください。',
+            'content.required' => '内容を入力してください。',
+            'content.string' => '内容は文字で入力してください。',
+            'status.required' => 'ステータスを選択してください。',
+            'status.in' => 'ステータスの選択内容が正しくありません。',
         ]);
 
         Page::findOrFail($id)->update($request->only('title', 'content', 'status'));
