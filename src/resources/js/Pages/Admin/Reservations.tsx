@@ -630,6 +630,7 @@ interface NewForm {
     status: "confirmed" | "cancelled" | "noshow";
     payment: "paid" | "unpaid" | "refunded";
     adjustment: number;
+    adjustmentType: "decrease" | "increase";
     adjustmentNote: string;
     selectedRuleId: string;
 }
@@ -648,6 +649,7 @@ const emptyNewForm: NewForm = {
     status: "confirmed",
     payment: "unpaid",
     adjustment: 0,
+    adjustmentType: "decrease",
     adjustmentNote: "",
     selectedRuleId: "",
 };
@@ -758,6 +760,7 @@ export default function Reservations({
     const [statusSaved, setStatusSaved] = useState(false);
     const [statusError, setStatusError] = useState("");
     const [editAdjustment, setEditAdjustment] = useState<number>(0);
+    const [editAdjustmentType, setEditAdjustmentType] = useState<"decrease" | "increase">("decrease");
     const [editAdjustmentNote, setEditAdjustmentNote] = useState<string>("");
     const [editAdjustmentRuleId, setEditAdjustmentRuleId] =
         useState<string>("");
@@ -932,7 +935,9 @@ export default function Reservations({
         );
         setStatusSaved(false);
         setStatusError("");
-        setEditAdjustment(r.breakdown?.adjustment ?? 0);
+        const adjustment = r.breakdown?.adjustment ?? 0;
+        setEditAdjustment(Math.abs(adjustment));
+        setEditAdjustmentType(adjustment < 0 ? "decrease" : "increase");
         setEditAdjustmentNote(r.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(r.breakdown?.adjustmentRuleId ?? "");
         setAdjustmentSaved(false);
@@ -984,10 +989,11 @@ export default function Reservations({
     // 料金調整更新
     const handleAdjustmentSave = () => {
         if (!selectedRes) return;
+        const finalAdjustment = editAdjustmentType === "decrease" ? -editAdjustment : editAdjustment;
         router.patch(
             `/admin/reservations/${selectedRes.dbId}/adjustment`,
             {
-                adjustment: editAdjustment,
+                adjustment: finalAdjustment,
                 adjustment_note: editAdjustmentNote,
                 adjustment_rule_id: editAdjustmentRuleId || null,
             },
@@ -1155,7 +1161,7 @@ export default function Reservations({
                 payment: newForm.payment,
                 note: newForm.note || null,
                 adjustment:
-                    newForm.adjustment !== 0 ? newForm.adjustment : null,
+                    newForm.adjustment !== 0 ? (newForm.adjustmentType === "decrease" ? -newForm.adjustment : newForm.adjustment) : null,
                 adjustment_note: newForm.adjustmentNote || null,
                 adjustment_rule_id: newForm.selectedRuleId || null,
                 base_amount: calc.baseAmount,
@@ -1165,7 +1171,7 @@ export default function Reservations({
                 transfer_surcharge: calc.transferSurcharge,
                 experiences_total: calc.experiencesTotal,
                 deposit: calc.deposit,
-                total: calc.total + newForm.adjustment,
+                total: calc.total + (newForm.adjustmentType === "decrease" ? -newForm.adjustment : newForm.adjustment),
             },
             {
                 onStart: () => setNewFormError(""),
@@ -2286,6 +2292,36 @@ export default function Reservations({
                                             <p className="text-xs font-medium text-amber-700">
                                                 手動調整
                                             </p>
+                                            <div className="flex gap-2 mb-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditAdjustmentType("decrease");
+                                                        setAdjustmentSaved(false);
+                                                    }}
+                                                    className={`flex-1 px-3 py-2 rounded text-xs font-medium transition-colors ${
+                                                        editAdjustmentType === "decrease"
+                                                            ? "bg-red-500 text-white"
+                                                            : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                                    }`}
+                                                >
+                                                    割引（−）
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditAdjustmentType("increase");
+                                                        setAdjustmentSaved(false);
+                                                    }}
+                                                    className={`flex-1 px-3 py-2 rounded text-xs font-medium transition-colors ${
+                                                        editAdjustmentType === "increase"
+                                                            ? "bg-green-600 text-white"
+                                                            : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                                    }`}
+                                                >
+                                                    追加料金（+）
+                                                </button>
+                                            </div>
                                             <div className="flex items-center gap-1.5">
                                                 <span className="text-xs text-gray-500 shrink-0">
                                                     ¥
@@ -2320,7 +2356,7 @@ export default function Reservations({
                                                             false,
                                                         );
                                                     }}
-                                                    placeholder="例: -5000 または 3000"
+                                                    placeholder="金額を入力"
                                                     className="w-full px-2 py-1.5 border border-amber-300 rounded text-sm outline-none focus:ring-1 focus:ring-amber-400 bg-white"
                                                 />
                                             </div>
@@ -2342,25 +2378,23 @@ export default function Reservations({
                                             <div className="flex justify-between text-xs border-t border-amber-200 pt-2">
                                                 <span
                                                     className={
-                                                        editAdjustment < 0
+                                                        editAdjustmentType === "decrease"
                                                             ? "text-red-500"
                                                             : "text-green-600"
                                                     }
                                                 >
-                                                    {editAdjustment < 0
+                                                    {editAdjustmentType === "decrease"
                                                         ? "値引き"
                                                         : "追加料金"}
                                                 </span>
                                                 <span
-                                                    className={`font-semibold ${editAdjustment < 0 ? "text-red-500" : "text-green-600"}`}
+                                                    className={`font-semibold ${editAdjustmentType === "decrease" ? "text-red-500" : "text-green-600"}`}
                                                 >
-                                                    {editAdjustment < 0
+                                                    {editAdjustmentType === "decrease"
                                                         ? "−"
                                                         : "+"}
                                                     ¥
-                                                    {Math.abs(
-                                                        editAdjustment,
-                                                    ).toLocaleString()}
+                                                    {editAdjustment.toLocaleString()}
                                                 </span>
                                             </div>
                                         )}
@@ -2373,7 +2407,7 @@ export default function Reservations({
                                                         selectedRes.totalAmount -
                                                         (selectedRes.breakdown
                                                             ?.adjustment ?? 0) +
-                                                        editAdjustment
+                                                        (editAdjustmentType === "decrease" ? -editAdjustment : editAdjustment)
                                                     ).toLocaleString()}
                                                 </span>
                                             </div>
@@ -3323,6 +3357,34 @@ export default function Reservations({
                                                         <p className="text-xs text-gray-500">
                                                             手動調整
                                                         </p>
+                                                        <div className="flex gap-2 mb-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setF("adjustmentType", "decrease");
+                                                                }}
+                                                                className={`flex-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                                                                    newForm.adjustmentType === "decrease"
+                                                                        ? "bg-red-500 text-white"
+                                                                        : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                                                }`}
+                                                            >
+                                                                割引（−）
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setF("adjustmentType", "increase");
+                                                                }}
+                                                                className={`flex-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                                                                    newForm.adjustmentType === "increase"
+                                                                        ? "bg-green-600 text-white"
+                                                                        : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                                                }`}
+                                                            >
+                                                                追加料金（+）
+                                                            </button>
+                                                        </div>
                                                         <div className="flex items-center gap-1.5">
                                                             <span className="text-xs text-gray-500 shrink-0">
                                                                 ¥
@@ -3366,7 +3428,7 @@ export default function Reservations({
                                                                         }),
                                                                     );
                                                                 }}
-                                                                placeholder="例: -5000 または 3000"
+                                                                placeholder="金額を入力"
                                                                 className="w-full px-2 py-1.5 border border-amber-300 rounded text-sm outline-none focus:ring-1 focus:ring-amber-400 bg-amber-50"
                                                             />
                                                         </div>
@@ -3391,28 +3453,26 @@ export default function Reservations({
                                                         <div className="flex justify-between text-xs">
                                                             <span
                                                                 className={
-                                                                    newForm.adjustment <
-                                                                    0
+                                                                    newForm.adjustmentType ===
+                                                                    "decrease"
                                                                         ? "text-red-500"
                                                                         : "text-green-600"
                                                                 }
                                                             >
-                                                                {newForm.adjustment <
-                                                                0
+                                                                {newForm.adjustmentType ===
+                                                                "decrease"
                                                                     ? "値引き"
                                                                     : "追加料金"}
                                                             </span>
                                                             <span
-                                                                className={`font-medium ${newForm.adjustment < 0 ? "text-red-500" : "text-green-600"}`}
+                                                                className={`font-medium ${newForm.adjustmentType === "decrease" ? "text-red-500" : "text-green-600"}`}
                                                             >
-                                                                {newForm.adjustment <
-                                                                0
+                                                                {newForm.adjustmentType ===
+                                                                "decrease"
                                                                     ? "−"
                                                                     : "+"}
                                                                 ¥
-                                                                {Math.abs(
-                                                                    newForm.adjustment,
-                                                                ).toLocaleString()}
+                                                                {newForm.adjustment.toLocaleString()}
                                                             </span>
                                                         </div>
                                                     )}

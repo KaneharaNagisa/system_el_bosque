@@ -223,6 +223,7 @@ export default function Billing({
     const [editStatus, setEditStatus] = useState<string>("unpaid");
     const [statusSaved, setStatusSaved] = useState(false);
     const [editAdjustment, setEditAdjustment] = useState(0);
+    const [editAdjustmentType, setEditAdjustmentType] = useState<"decrease" | "increase">("decrease");
     const [editAdjustmentNote, setEditAdjustmentNote] = useState("");
     const [editAdjustmentRuleId, setEditAdjustmentRuleId] = useState("");
     const [adjustmentSaved, setAdjustmentSaved] = useState(false);
@@ -408,7 +409,9 @@ export default function Billing({
         detailExperiencesPagination.setCurrentPage(1);
         setEditStatus(b.status);
         setStatusSaved(false);
-        setEditAdjustment(b.breakdown?.adjustment ?? 0);
+        const adj = b.breakdown?.adjustment ?? 0;
+        setEditAdjustment(Math.abs(adj));
+        setEditAdjustmentType(adj < 0 ? "decrease" : "increase");
         setEditAdjustmentNote(b.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(b.breakdown?.adjustmentRuleId ?? "");
         setAdjustmentSaved(false);
@@ -464,10 +467,11 @@ export default function Billing({
 
     const handleAdjustmentSave = () => {
         if (!selected) return;
+        const finalAdjustment = editAdjustmentType === "decrease" ? -editAdjustment : editAdjustment;
         router.patch(
             `/admin/billing/${selected.dbId}/adjustment`,
             {
-                adjustment: editAdjustment,
+                adjustment: finalAdjustment,
                 adjustment_note: editAdjustmentNote,
                 adjustment_rule_id: editAdjustmentRuleId || null,
             },
@@ -1781,6 +1785,36 @@ export default function Billing({
                                         <p className="text-xs font-medium text-amber-700">
                                             手動調整
                                         </p>
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                onClick={() => {
+                                                    setEditAdjustmentType("decrease");
+                                                    setEditAdjustmentRuleId("");
+                                                    setAdjustmentSaved(false);
+                                                }}
+                                                className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                                                    editAdjustmentType === "decrease"
+                                                        ? "bg-red-100 text-red-700 border border-red-300"
+                                                        : "bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200"
+                                                }`}
+                                            >
+                                                割引（−）
+                                            </button>
+                                            <button
+                                                onClick={() => {
+                                                    setEditAdjustmentType("increase");
+                                                    setEditAdjustmentRuleId("");
+                                                    setAdjustmentSaved(false);
+                                                }}
+                                                className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                                                    editAdjustmentType === "increase"
+                                                        ? "bg-green-100 text-green-700 border border-green-300"
+                                                        : "bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200"
+                                                }`}
+                                            >
+                                                追加料金（+）
+                                            </button>
+                                        </div>
                                         <div className="flex items-center gap-1.5">
                                             <span className="text-xs text-gray-500 shrink-0">
                                                 ¥
@@ -1810,7 +1844,7 @@ export default function Billing({
                                                     setEditAdjustmentRuleId("");
                                                     setAdjustmentSaved(false);
                                                 }}
-                                                placeholder="例: -5000 または 3000"
+                                                placeholder="金額を入力"
                                                 className="w-full px-2 py-1.5 border border-amber-300 rounded text-sm outline-none focus:ring-1 focus:ring-amber-400 bg-white"
                                             />
                                         </div>
@@ -1833,23 +1867,21 @@ export default function Billing({
                                         <div className="flex justify-between text-xs border-t border-amber-200 pt-2">
                                             <span
                                                 className={
-                                                    editAdjustment < 0
+                                                    editAdjustmentType === "decrease"
                                                         ? "text-red-500"
                                                         : "text-green-600"
                                                 }
                                             >
-                                                {editAdjustment < 0
+                                                {editAdjustmentType === "decrease"
                                                     ? "値引き"
                                                     : "追加料金"}
                                             </span>
                                             <span
-                                                className={`font-semibold ${editAdjustment < 0 ? "text-red-500" : "text-green-600"}`}
+                                                className={`font-semibold ${editAdjustmentType === "decrease" ? "text-red-500" : "text-green-600"}`}
                                             >
-                                                {editAdjustment < 0 ? "−" : "+"}
+                                                {editAdjustmentType === "decrease" ? "−" : "+"}
                                                 ¥
-                                                {Math.abs(
-                                                    editAdjustment,
-                                                ).toLocaleString()}
+                                                {editAdjustment.toLocaleString()}
                                             </span>
                                         </div>
                                     )}
@@ -1862,7 +1894,7 @@ export default function Billing({
                                                     selected.amount -
                                                     (selected.breakdown
                                                         .adjustment ?? 0) +
-                                                    editAdjustment
+                                                    (editAdjustmentType === "decrease" ? -editAdjustment : editAdjustment)
                                                 ).toLocaleString()}
                                             </span>
                                         </div>
