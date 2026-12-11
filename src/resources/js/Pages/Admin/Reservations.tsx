@@ -2374,43 +2374,51 @@ export default function Reservations({
                                             />
                                         </div>
 
-                                        {editAdjustment !== 0 && (
-                                            <div className="flex justify-between text-xs border-t border-amber-200 pt-2">
-                                                <span
-                                                    className={
-                                                        editAdjustmentType === "decrease"
-                                                            ? "text-red-500"
-                                                            : "text-green-600"
-                                                    }
-                                                >
-                                                    {editAdjustmentType === "decrease"
-                                                        ? "値引き"
-                                                        : "追加料金"}
-                                                </span>
-                                                <span
-                                                    className={`font-semibold ${editAdjustmentType === "decrease" ? "text-red-500" : "text-green-600"}`}
-                                                >
-                                                    {editAdjustmentType === "decrease"
-                                                        ? "−"
-                                                        : "+"}
-                                                    ¥
-                                                    {editAdjustment.toLocaleString()}
-                                                </span>
-                                            </div>
-                                        )}
-                                        {editAdjustment !== 0 && (
-                                            <div className="flex justify-between text-xs text-gray-500">
-                                                <span>調整後合計</span>
-                                                <span className="font-semibold text-gray-800">
-                                                    ¥
-                                                    {(
-                                                        selectedRes.totalAmount -
-                                                        (selectedRes.breakdown
-                                                            ?.adjustment ?? 0) +
-                                                        (editAdjustmentType === "decrease" ? -editAdjustment : editAdjustment)
-                                                    ).toLocaleString()}
-                                                </span>
-                                            </div>
+                                        {(detailSelectedRule || editAdjustment !== 0) && (
+                                            (() => {
+                                                const ruleDiscount = detailSelectedRule
+                                                    ? -(detailSelectedRule.discountPercent / 100) * selectedRes.amount
+                                                    : 0;
+                                                const manualAdjustment = editAdjustmentType === "increase" ? -editAdjustment : editAdjustment;
+                                                const totalAdjustment = ruleDiscount + manualAdjustment;
+                                                const isDiscount = totalAdjustment < 0;
+
+                                                return (
+                                                    <>
+                                                        <div className="flex justify-between text-xs border-t border-amber-200 pt-2">
+                                                            <span
+                                                                className={
+                                                                    isDiscount
+                                                                        ? "text-red-500"
+                                                                        : "text-green-600"
+                                                                }
+                                                            >
+                                                                {isDiscount
+                                                                    ? "値引き"
+                                                                    : "追加料金"}
+                                                            </span>
+                                                            <span
+                                                                className={`font-semibold ${isDiscount ? "text-red-500" : "text-green-600"}`}
+                                                            >
+                                                                {isDiscount ? "−" : "+"}
+                                                                ¥
+                                                                {Math.abs(totalAdjustment).toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex justify-between text-xs text-gray-500">
+                                                            <span>調整後合計</span>
+                                                            <span className="font-semibold text-gray-800">
+                                                                ¥
+                                                                {(
+                                                                    selectedRes.totalAmount -
+                                                                    (selectedRes.breakdown?.adjustment ?? 0) +
+                                                                    totalAdjustment
+                                                                ).toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                    </>
+                                                );
+                                            })()
                                         )}
 
                                         <button
@@ -3448,33 +3456,40 @@ export default function Reservations({
                                                             className="w-full px-2 py-1.5 border border-gray-200 rounded text-xs outline-none focus:ring-1 focus:ring-amber-400"
                                                         />
                                                     </div>
-                                                    {newForm.adjustment !==
-                                                        0 && (
-                                                        <div className="flex justify-between text-xs">
-                                                            <span
-                                                                className={
-                                                                    newForm.adjustmentType ===
-                                                                    "decrease"
-                                                                        ? "text-red-500"
-                                                                        : "text-green-600"
-                                                                }
-                                                            >
-                                                                {newForm.adjustmentType ===
-                                                                "decrease"
-                                                                    ? "値引き"
-                                                                    : "追加料金"}
-                                                            </span>
-                                                            <span
-                                                                className={`font-medium ${newForm.adjustmentType === "decrease" ? "text-red-500" : "text-green-600"}`}
-                                                            >
-                                                                {newForm.adjustmentType ===
-                                                                "decrease"
-                                                                    ? "−"
-                                                                    : "+"}
-                                                                ¥
-                                                                {newForm.adjustment.toLocaleString()}
-                                                            </span>
-                                                        </div>
+                                                    {(selectedAdjustmentRule || newForm.adjustment !== 0) && (
+                                                        (() => {
+                                                            const ruleDiscount = selectedAdjustmentRule
+                                                                ? -(selectedAdjustmentRule.discountPercent / 100) * calc.baseAmount
+                                                                : 0;
+                                                            const manualAdjustment = newForm.adjustmentType === "increase" ? -newForm.adjustment : newForm.adjustment;
+                                                            const totalAdjustment = ruleDiscount + manualAdjustment;
+                                                            const isDiscount = totalAdjustment < 0;
+
+                                                            return (
+                                                                <div className="flex justify-between text-xs">
+                                                                    <span
+                                                                        className={
+                                                                            isDiscount
+                                                                                ? "text-red-500"
+                                                                                : "text-green-600"
+                                                                        }
+                                                                    >
+                                                                        {isDiscount
+                                                                            ? "値引き"
+                                                                            : "追加料金"}
+                                                                    </span>
+                                                                    <span
+                                                                        className={`font-medium ${isDiscount ? "text-red-500" : "text-green-600"}`}
+                                                                    >
+                                                                        {isDiscount
+                                                                            ? "−"
+                                                                            : "+"}
+                                                                        ¥
+                                                                        {Math.abs(totalAdjustment).toLocaleString()}
+                                                                    </span>
+                                                                </div>
+                                                            );
+                                                        })()
                                                     )}
                                                 </div>
 

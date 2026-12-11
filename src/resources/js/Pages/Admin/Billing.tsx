@@ -1863,41 +1863,51 @@ export default function Billing({
                                     </div>
 
                                     {/* プレビュー */}
-                                    {editAdjustment !== 0 && (
-                                        <div className="flex justify-between text-xs border-t border-amber-200 pt-2">
-                                            <span
-                                                className={
-                                                    editAdjustmentType === "decrease"
-                                                        ? "text-red-500"
-                                                        : "text-green-600"
-                                                }
-                                            >
-                                                {editAdjustmentType === "decrease"
-                                                    ? "値引き"
-                                                    : "追加料金"}
-                                            </span>
-                                            <span
-                                                className={`font-semibold ${editAdjustmentType === "decrease" ? "text-red-500" : "text-green-600"}`}
-                                            >
-                                                {editAdjustmentType === "decrease" ? "−" : "+"}
-                                                ¥
-                                                {editAdjustment.toLocaleString()}
-                                            </span>
-                                        </div>
-                                    )}
-                                    {editAdjustment !== 0 && (
-                                        <div className="flex justify-between text-xs text-gray-500">
-                                            <span>調整後合計</span>
-                                            <span className="font-semibold text-gray-800">
-                                                ¥
-                                                {(
-                                                    selected.amount -
-                                                    (selected.breakdown
-                                                        .adjustment ?? 0) +
-                                                    (editAdjustmentType === "decrease" ? -editAdjustment : editAdjustment)
-                                                ).toLocaleString()}
-                                            </span>
-                                        </div>
+                                    {(detailSelectedRule || editAdjustment !== 0) && (
+                                        (() => {
+                                            const ruleDiscount = detailSelectedRule
+                                                ? -(detailSelectedRule.discountPercent / 100) * selected.amount
+                                                : 0;
+                                            const manualAdjustment = editAdjustmentType === "increase" ? -editAdjustment : editAdjustment;
+                                            const totalAdjustment = ruleDiscount + manualAdjustment;
+                                            const isDiscount = totalAdjustment < 0;
+
+                                            return (
+                                                <>
+                                                    <div className="flex justify-between text-xs border-t border-amber-200 pt-2">
+                                                        <span
+                                                            className={
+                                                                isDiscount
+                                                                    ? "text-red-500"
+                                                                    : "text-green-600"
+                                                            }
+                                                        >
+                                                            {isDiscount
+                                                                ? "値引き"
+                                                                : "追加料金"}
+                                                        </span>
+                                                        <span
+                                                            className={`font-semibold ${isDiscount ? "text-red-500" : "text-green-600"}`}
+                                                        >
+                                                            {isDiscount ? "−" : "+"}
+                                                            ¥
+                                                            {Math.abs(totalAdjustment).toLocaleString()}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex justify-between text-xs text-gray-500">
+                                                        <span>調整後合計</span>
+                                                        <span className="font-semibold text-gray-800">
+                                                            ¥
+                                                            {(
+                                                                selected.amount -
+                                                                (selected.breakdown.adjustment ?? 0) +
+                                                                totalAdjustment
+                                                            ).toLocaleString()}
+                                                        </span>
+                                                    </div>
+                                                </>
+                                            );
+                                        })()
                                     )}
 
                                     <button
