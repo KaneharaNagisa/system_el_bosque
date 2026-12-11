@@ -937,7 +937,7 @@ export default function Reservations({
         setStatusError("");
         const adjustment = r.breakdown?.adjustment ?? 0;
         setEditAdjustment(Math.abs(adjustment));
-        setEditAdjustmentType(adjustment < 0 ? "decrease" : "increase");
+        setEditAdjustmentType(adjustment <= 0 ? "decrease" : "increase");
         setEditAdjustmentNote(r.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(r.breakdown?.adjustmentRuleId ?? "");
         setAdjustmentSaved(false);

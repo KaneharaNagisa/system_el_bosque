@@ -411,7 +411,7 @@ export default function Billing({
         setStatusSaved(false);
         const adj = b.breakdown?.adjustment ?? 0;
         setEditAdjustment(Math.abs(adj));
-        setEditAdjustmentType(adj < 0 ? "decrease" : "increase");
+        setEditAdjustmentType(adj <= 0 ? "decrease" : "increase");
         setEditAdjustmentNote(b.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(b.breakdown?.adjustmentRuleId ?? "");
         setAdjustmentSaved(false);
