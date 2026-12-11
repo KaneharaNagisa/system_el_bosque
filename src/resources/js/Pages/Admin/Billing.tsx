@@ -223,7 +223,6 @@ export default function Billing({
     const [editStatus, setEditStatus] = useState<string>("unpaid");
     const [statusSaved, setStatusSaved] = useState(false);
     const [editAdjustment, setEditAdjustment] = useState(0);
-    const [editAdjustmentType, setEditAdjustmentType] = useState<"decrease" | "increase">("decrease");
     const [editAdjustmentNote, setEditAdjustmentNote] = useState("");
     const [editAdjustmentRuleId, setEditAdjustmentRuleId] = useState("");
     const [adjustmentSaved, setAdjustmentSaved] = useState(false);
@@ -410,8 +409,7 @@ export default function Billing({
         setEditStatus(b.status);
         setStatusSaved(false);
         const adj = b.breakdown?.adjustment ?? 0;
-        setEditAdjustment(Math.abs(adj));
-        setEditAdjustmentType("decrease");
+        setEditAdjustment(adj);
         setEditAdjustmentNote(b.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(b.breakdown?.adjustmentRuleId ?? "");
         setAdjustmentSaved(false);
@@ -467,11 +465,10 @@ export default function Billing({
 
     const handleAdjustmentSave = () => {
         if (!selected) return;
-        const finalAdjustment = editAdjustmentType === "decrease" ? -editAdjustment : editAdjustment;
         router.patch(
             `/admin/billing/${selected.dbId}/adjustment`,
             {
-                adjustment: finalAdjustment,
+                adjustment: editAdjustment,
                 adjustment_note: editAdjustmentNote,
                 adjustment_rule_id: editAdjustmentRuleId || null,
             },
@@ -1701,9 +1698,6 @@ export default function Billing({
                                                                         setEditAdjustmentNote(
                                                                             rule.name,
                                                                         );
-                                                                        setEditAdjustmentType(
-                                                                            "decrease",
-                                                                        );
                                                                     }
                                                                     setAdjustmentSaved(
                                                                         false,
@@ -1785,36 +1779,6 @@ export default function Billing({
                                         <p className="text-xs font-medium text-amber-700">
                                             手動調整
                                         </p>
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                onClick={() => {
-                                                    setEditAdjustmentType("decrease");
-                                                    setEditAdjustmentRuleId("");
-                                                    setAdjustmentSaved(false);
-                                                }}
-                                                className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
-                                                    editAdjustmentType === "decrease"
-                                                        ? "bg-red-100 text-red-700 border border-red-300"
-                                                        : "bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200"
-                                                }`}
-                                            >
-                                                割引（−）
-                                            </button>
-                                            <button
-                                                onClick={() => {
-                                                    setEditAdjustmentType("increase");
-                                                    setEditAdjustmentRuleId("");
-                                                    setAdjustmentSaved(false);
-                                                }}
-                                                className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
-                                                    editAdjustmentType === "increase"
-                                                        ? "bg-green-100 text-green-700 border border-green-300"
-                                                        : "bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200"
-                                                }`}
-                                            >
-                                                追加料金（+）
-                                            </button>
-                                        </div>
                                         <div className="flex items-center gap-1.5">
                                             <span className="text-xs text-gray-500 shrink-0">
                                                 ¥
@@ -1822,29 +1786,29 @@ export default function Billing({
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                pattern="[0-9]*"
-                                                step="500"
+                                                pattern="^-?[0-9]*$"
                                                 value={
                                                     editAdjustment === 0
                                                         ? ""
-                                                        : Math.abs(editAdjustment)
+                                                        : editAdjustment
                                                 }
                                                 onChange={(e) => {
-                                                    const sanitized = e.target.value.replace(/[^0-9]/g, "");
+                                                    const sanitized = e.target.value.replace(/[^0-9-]/g, "");
                                                     const v =
-                                                        sanitized === ""
+                                                        sanitized === "" || sanitized === "-"
                                                             ? 0
                                                             : parseInt(
                                                                   sanitized,
                                                                   10,
                                                               );
+                                                    const adjustmentValue = isNaN(v) ? 0 : v;
                                                     setEditAdjustment(
-                                                        isNaN(v) ? 0 : v,
+                                                        adjustmentValue,
                                                     );
                                                     setEditAdjustmentRuleId("");
                                                     setAdjustmentSaved(false);
                                                 }}
-                                                placeholder="金額を入力"
+                                                placeholder="金額（−で割引、+で追加料金）"
                                                 className="w-full px-2 py-1.5 border border-amber-300 rounded text-sm outline-none focus:ring-1 focus:ring-amber-400 bg-white"
                                             />
                                         </div>
@@ -1865,8 +1829,7 @@ export default function Billing({
                                     {/* プレビュー */}
                                     {editAdjustment !== 0 && (
                                         (() => {
-                                            const manualAdjustment = editAdjustmentType === "increase" ? -editAdjustment : editAdjustment;
-                                            const isDiscount = manualAdjustment < 0;
+                                            const isDiscount = editAdjustment < 0;
 
                                             return (
                                                 <>
@@ -1879,7 +1842,7 @@ export default function Billing({
                                                             }
                                                         >
                                                             {isDiscount
-                                                                ? "値引き"
+                                                                ? "割引"
                                                                 : "追加料金"}
                                                         </span>
                                                         <span
@@ -1887,7 +1850,7 @@ export default function Billing({
                                                         >
                                                             {isDiscount ? "−" : "+"}
                                                             ¥
-                                                            {Math.abs(manualAdjustment).toLocaleString()}
+                                                            {Math.abs(editAdjustment).toLocaleString()}
                                                         </span>
                                                     </div>
                                                     <div className="flex justify-between text-xs text-gray-500">
@@ -1897,7 +1860,7 @@ export default function Billing({
                                                             {(
                                                                 selected.amount -
                                                                 (selected.breakdown.adjustment ?? 0) +
-                                                                manualAdjustment
+                                                                editAdjustment
                                                             ).toLocaleString()}
                                                         </span>
                                                     </div>
