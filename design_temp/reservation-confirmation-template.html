@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>ご予約完了のご案内</title>
+	<style>
+		body {
+			margin: 0;
+			padding: 0;
+			background: #f4f1e8;
+			color: #2c1e10;
+			font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif;
+			line-height: 1.8;
+		}
+		table {
+			max-width: 600px;
+			width: 100%;
+		}
+		.header {
+			background: #1e3c0e;
+			color: #ffffff;
+			padding: 28px 32px;
+		}
+		.header p {
+			margin: 0;
+		}
+		.header .title {
+			font-size: 20px;
+			font-weight: bold;
+		}
+		.header .subtitle {
+			font-size: 14px;
+			margin-top: 4px;
+		}
+		.content {
+			padding: 32px;
+			background: #ffffff;
+			border: 1px solid #e4ddcd;
+		}
+		.section {
+			margin-bottom: 24px;
+		}
+		.section-title {
+			font-size: 16px;
+			font-weight: bold;
+			color: #1e3c0e;
+			margin-bottom: 12px;
+			border-bottom: 2px solid #1e3c0e;
+			padding-bottom: 8px;
+		}
+		.info-row {
+			display: flex;
+			justify-content: space-between;
+			margin-bottom: 10px;
+			font-size: 15px;
+		}
+		.info-label {
+			font-weight: bold;
+			color: #6b5845;
+			min-width: 120px;
+		}
+		.info-value {
+			color: #2c1e10;
+			text-align: right;
+			flex: 1;
+		}
+		.highlight-box {
+			background: #f9f7f1;
+			border-left: 4px solid #1e3c0e;
+			padding: 16px;
+			margin: 16px 0;
+			font-size: 14px;
+		}
+		.cta-button {
+			display: inline-block;
+			background: #1e3c0e;
+			color: #ffffff;
+			padding: 12px 24px;
+			text-decoration: none;
+			font-weight: bold;
+			border-radius: 4px;
+			margin: 16px 0;
+		}
+		.cta-button:hover {
+			background: #152e0a;
+		}
+		.footer {
+			padding: 20px 32px;
+			border-top: 1px solid #e4ddcd;
+			color: #6b5845;
+			font-size: 13px;
+			background: #ffffff;
+		}
+		.link {
+			color: #1e3c0e;
+			text-decoration: none;
+		}
+		.link:hover {
+			text-decoration: underline;
+		}
+	</style>
+</head>
+<body style="margin:0; padding:0; background:#f4f1e8; color:#2c1e10; font-family:'Noto Sans JP', 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif; line-height:1.8;">
+	<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f4f1e8; padding:32px 16px;">
+		<tr>
+			<td align="center">
+				<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px; background:#ffffff; border:1px solid #e4ddcd;">
+					<!-- ヘッダー -->
+					<tr>
+						<td style="padding:28px 32px; background:#1e3c0e; color:#ffffff;">
+							<p style="margin:0; font-size:20px; font-weight:bold;">System El Bosque</p>
+							<p style="margin:4px 0 0; font-size:14px;">ご予約完了のご案内</p>
+						</td>
+					</tr>
+
+					<!-- メインコンテンツ -->
+					<tr>
+						<td style="padding:32px;">
+							<!-- 挨拶 -->
+							<p style="margin:0 0 20px; font-size:15px;">{{ $guestName }} 様</p>
+							<p style="margin:0 0 20px; font-size:15px;">いつもSystem El Bosqueをご利用いただき、誠にありがとうございます。</p>
+							<p style="margin:0 0 24px; font-size:15px;">ご予約が完了いたしました。以下のご予約内容をご確認ください。</p>
+
+							<!-- 予約番号（強調表示） -->
+							<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="width:100%; background:#f9f7f1; border-left:4px solid #1e3c0e; margin:0 0 24px;">
+								<tr>
+									<td style="padding:16px;">
+										<p style="margin:0; font-size:13px; color:#6b5845;">予約番号</p>
+										<p style="margin:4px 0 0; font-size:18px; font-weight:bold; color:#1e3c0e;">{{ $reservationCode }}</p>
+									</td>
+								</tr>
+							</table>
+
+							<!-- ご予約内容セクション -->
+							<p style="margin:0 0 12px; font-size:16px; font-weight:bold; color:#1e3c0e; border-bottom:2px solid #1e3c0e; padding-bottom:8px;">ご予約内容</p>
+							<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="width:100%; margin-bottom:24px;">
+								<tr>
+									<td style="padding:10px 0; border-bottom:1px solid #e4ddcd;">
+										<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+											<tr>
+												<td style="font-weight:bold; color:#6b5845; width:40%; font-size:14px;">チェックイン</td>
+												<td style="color:#2c1e10; text-align:right; font-size:14px;">{{ $checkinDate }}</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+								<tr>
+									<td style="padding:10px 0; border-bottom:1px solid #e4ddcd;">
+										<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+											<tr>
+												<td style="font-weight:bold; color:#6b5845; width:40%; font-size:14px;">チェックアウト</td>
+												<td style="color:#2c1e10; text-align:right; font-size:14px;">{{ $checkoutDate }}</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+								<tr>
+									<td style="padding:10px 0; border-bottom:1px solid #e4ddcd;">
+										<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+											<tr>
+												<td style="font-weight:bold; color:#6b5845; width:40%; font-size:14px;">滞在日数</td>
+												<td style="color:#2c1e10; text-align:right; font-size:14px;">{{ $nights }}泊</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+								<tr>
+									<td style="padding:10px 0; border-bottom:1px solid #e4ddcd;">
+										<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+											<tr>
+												<td style="font-weight:bold; color:#6b5845; width:40%; font-size:14px;">ご利用人数</td>
+												<td style="color:#2c1e10; text-align:right; font-size:14px;">{{ $guests }}名</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+								<tr>
+									<td style="padding:10px 0; border-bottom:1px solid #e4ddcd;">
+										<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+											<tr>
+												<td style="font-weight:bold; color:#6b5845; width:40%; font-size:14px;">ペット</td>
+												<td style="color:#2c1e10; text-align:right; font-size:14px;">{{ $petInfo }}</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+								<tr>
+									<td style="padding:10px 0;">
+										<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+											<tr>
+												<td style="font-weight:bold; color:#6b5845; width:40%; font-size:14px;">滞在サポート</td>
+												<td style="color:#2c1e10; text-align:right; font-size:14px;">{{ $supportPlan }}</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+							</table>
+
+							<!-- 合計金額セクション -->
+							<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="width:100%; background:#f9f7f1; border-left:4px solid #1e3c0e; margin:0 0 24px;">
+								<tr>
+									<td style="padding:16px;">
+										<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+											<tr>
+												<td style="font-size:14px; color:#6b5845;">お支払い合計</td>
+												<td style="text-align:right; font-size:18px; font-weight:bold; color:#1e3c0e;">¥{{ $grandTotal }}</td>
+											</tr>
+										</table>
+									</td>
+								</tr>
+							</table>
+
+							<!-- チェックイン案内セクション -->
+							<p style="margin:0 0 12px; font-size:16px; font-weight:bold; color:#1e3c0e; border-bottom:2px solid #1e3c0e; padding-bottom:8px;">チェックイン時のご案内</p>
+							<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="width:100%; background:#f9f7f1; border-left:4px solid #1e3c0e; padding:16px; margin:0 0 24px;">
+								<tr>
+									<td style="font-size:14px; line-height:1.8;">
+										<p style="margin:0 0 12px;">ご予約いただきありがとうございます。チェックイン当日の流れをご案内いたします。</p>
+										<p style="margin:0 0 12px; font-weight:bold; color:#1e3c0e;">📍 施設住所</p>
+										<p style="margin:0 0 12px; color:#2c1e10;">{{ $facilityAddress }}</p>
+										<p style="margin:0 0 12px; font-weight:bold; color:#1e3c0e;">🔑 チェックイン手続き</p>
+										<p style="margin:0 0 12px; color:#2c1e10;">
+											当日は、ログハウスのオーナーがお待ちしております。<br>
+											チェックイン時に現金でのお支払いとなります。<br>
+											オーナーの案内に従って、ご入室いただきます。
+										</p>
+										<p style="margin:0 0 12px; font-weight:bold; color:#1e3c0e;">⏰ チェックインお預け時間</p>
+										<p style="margin:0; color:#2c1e10;">{{ $checkinTime }}</p>
+									</td>
+								</tr>
+							</table>
+
+							<!-- よくあるご質問セクション -->
+							<p style="margin:0 0 12px; font-size:16px; font-weight:bold; color:#1e3c0e; border-bottom:2px solid #1e3c0e; padding-bottom:8px;">ご不明な点がある場合は</p>
+							<p style="margin:0 0 20px; font-size:14px;">ご不明な点やご質問がある場合は、以下のLINE公式アカウントからお気軽にお問い合わせください。</p>
+							
+							<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 24px;">
+								<tr>
+									<td style="background:#1e3c0e;">
+										<a href="https://lin.ee/txnIa4q" style="display:inline-block; padding:14px 32px; color:#ffffff; font-weight:bold; text-decoration:none; font-size:15px;">LINE公式アカウントから問い合わせ</a>
+									</td>
+								</tr>
+							</table>
+
+							<!-- 注意事項 -->
+							<p style="margin:0 0 12px; font-size:14px; color:#6b5845;">
+								<strong>※ご注意事項</strong><br>
+								・ご予約の変更またはキャンセルをご希望の場合は、できるだけお早めにLINE公式アカウントからお知らせください。<br>
+								・チェックイン日から7日以内のキャンセルは、キャンセル料が発生する場合がございます。
+							</p>
+						</td>
+					</tr>
+
+					<!-- フッター -->
+					<tr>
+						<td style="padding:20px 32px; border-top:1px solid #e4ddcd; color:#6b5845; font-size:13px; background:#ffffff;">
+							<p style="margin:0; line-height:1.6;">
+								このメールはご予約完了時に自動送信されています。<br>
+								このメールアドレスへの返信はできませんので、ご質問やお問い合わせはLINE公式アカウントからお願いいたします。
+							</p>
+						</td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>
