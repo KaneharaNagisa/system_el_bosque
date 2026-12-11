@@ -63,13 +63,16 @@ function RateInput({
                     ¥
                 </span>
                 <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     min="0"
                     step="100"
                     value={value}
-                    onChange={(event) =>
-                        onChange(Math.max(0, Number(event.target.value)))
-                    }
+                    onChange={(event) => {
+                        const sanitized = event.target.value.replace(/[^0-9]/g, "");
+                        onChange(Math.max(0, sanitized === "" ? 0 : Number(sanitized)));
+                    }}
                     className="w-full rounded-lg border border-gray-300 py-2.5 pl-8 pr-12 text-right text-sm focus:border-[#2c976c] focus:outline-none focus:ring-2 focus:ring-[#2c976c]/20"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
@@ -379,22 +382,23 @@ export default function PricingSetting({
                                     <label className="text-xs text-gray-600">
                                         料金
                                         <input
-                                            type="number"
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
                                             min="0"
                                             step="100"
                                             value={period.rate}
-                                            onChange={(event) =>
+                                            onChange={(event) => {
+                                                const sanitized = event.target.value.replace(/[^0-9]/g, "");
                                                 updatePeriod(
                                                     index,
                                                     "rate",
                                                     Math.max(
                                                         0,
-                                                        Number(
-                                                            event.target.value,
-                                                        ),
+                                                        sanitized === "" ? 0 : Number(sanitized),
                                                     ),
-                                                )
-                                            }
+                                                );
+                                            }}
                                             className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-right text-sm text-gray-900"
                                         />
                                     </label>

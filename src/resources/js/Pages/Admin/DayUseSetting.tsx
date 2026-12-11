@@ -130,19 +130,22 @@ export default function DayUseSetting({
                                 ¥
                             </span>
                             <input
-                                type="number"
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
                                 min="0"
                                 step="100"
                                 value={form.ticket_unit_price}
-                                onChange={(event) =>
+                                onChange={(event) => {
+                                    const sanitized = event.target.value.replace(/[^0-9]/g, "");
                                     setForm((current) => ({
                                         ...current,
                                         ticket_unit_price: Math.max(
                                             0,
-                                            Number(event.target.value),
+                                            sanitized === "" ? 0 : Number(sanitized),
                                         ),
                                     }))
-                                }
+                                }}
                                 className="w-full rounded-lg border border-gray-300 py-2.5 pl-8 pr-3 text-right text-sm"
                             />
                         </div>
