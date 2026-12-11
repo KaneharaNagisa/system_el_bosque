@@ -937,7 +937,7 @@ export default function Reservations({
         setStatusError("");
         const adjustment = r.breakdown?.adjustment ?? 0;
         setEditAdjustment(Math.abs(adjustment));
-        setEditAdjustmentType(adjustment <= 0 ? "decrease" : "increase");
+        setEditAdjustmentType("decrease");
         setEditAdjustmentNote(r.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(r.breakdown?.adjustmentRuleId ?? "");
         setAdjustmentSaved(false);
@@ -2175,10 +2175,6 @@ export default function Reservations({
                                                                 (selectedRes
                                                                     .breakdown
                                                                     ?.baseAmount ||
-                                                                    0) +
-                                                                (selectedRes
-                                                                    .breakdown
-                                                                    ?.guestExtra ||
                                                                     0);
                                                             const discountAmt =
                                                                 Math.round(
@@ -2226,6 +2222,9 @@ export default function Reservations({
                                                                             );
                                                                             setEditAdjustmentNote(
                                                                                 rule.name,
+                                                                            );
+                                                                            setEditAdjustmentType(
+                                                                                "decrease",
                                                                             );
                                                                         }
                                                                         setAdjustmentSaved(
@@ -2374,14 +2373,10 @@ export default function Reservations({
                                             />
                                         </div>
 
-                                        {(detailSelectedRule || editAdjustment !== 0) && (
+                                        {editAdjustment !== 0 && (
                                             (() => {
-                                                const ruleDiscount = detailSelectedRule
-                                                    ? -(detailSelectedRule.discountPercent / 100) * selectedRes.amount
-                                                    : 0;
                                                 const manualAdjustment = editAdjustmentType === "increase" ? -editAdjustment : editAdjustment;
-                                                const totalAdjustment = ruleDiscount + manualAdjustment;
-                                                const isDiscount = totalAdjustment < 0;
+                                                const isDiscount = manualAdjustment < 0;
 
                                                 return (
                                                     <>
@@ -2402,7 +2397,7 @@ export default function Reservations({
                                                             >
                                                                 {isDiscount ? "−" : "+"}
                                                                 ¥
-                                                                {Math.abs(totalAdjustment).toLocaleString()}
+                                                                {Math.abs(manualAdjustment).toLocaleString()}
                                                             </span>
                                                         </div>
                                                         <div className="flex justify-between text-xs text-gray-500">
@@ -2412,7 +2407,7 @@ export default function Reservations({
                                                                 {(
                                                                     selectedRes.totalAmount -
                                                                     (selectedRes.breakdown?.adjustment ?? 0) +
-                                                                    totalAdjustment
+                                                                    manualAdjustment
                                                                 ).toLocaleString()}
                                                             </span>
                                                         </div>
@@ -3237,8 +3232,7 @@ export default function Reservations({
                                                                 {applicableRules.map(
                                                                     (rule) => {
                                                                         const accommodationBase =
-                                                                            calc.baseAmount +
-                                                                            calc.guestExtra;
+                                                                            calc.baseAmount;
                                                                         const discountAmt =
                                                                             Math.round(
                                                                                 (accommodationBase *
@@ -3456,14 +3450,10 @@ export default function Reservations({
                                                             className="w-full px-2 py-1.5 border border-gray-200 rounded text-xs outline-none focus:ring-1 focus:ring-amber-400"
                                                         />
                                                     </div>
-                                                    {(selectedAdjustmentRule || newForm.adjustment !== 0) && (
+                                                    {newForm.adjustment !== 0 && (
                                                         (() => {
-                                                            const ruleDiscount = selectedAdjustmentRule
-                                                                ? -(selectedAdjustmentRule.discountPercent / 100) * calc.baseAmount
-                                                                : 0;
                                                             const manualAdjustment = newForm.adjustmentType === "increase" ? -newForm.adjustment : newForm.adjustment;
-                                                            const totalAdjustment = ruleDiscount + manualAdjustment;
-                                                            const isDiscount = totalAdjustment < 0;
+                                                            const isDiscount = manualAdjustment < 0;
 
                                                             return (
                                                                 <div className="flex justify-between text-xs">
@@ -3485,7 +3475,7 @@ export default function Reservations({
                                                                             ? "−"
                                                                             : "+"}
                                                                         ¥
-                                                                        {Math.abs(totalAdjustment).toLocaleString()}
+                                                                        {Math.abs(manualAdjustment).toLocaleString()}
                                                                     </span>
                                                                 </div>
                                                             );

@@ -411,7 +411,7 @@ export default function Billing({
         setStatusSaved(false);
         const adj = b.breakdown?.adjustment ?? 0;
         setEditAdjustment(Math.abs(adj));
-        setEditAdjustmentType(adj <= 0 ? "decrease" : "increase");
+        setEditAdjustmentType("decrease");
         setEditAdjustmentNote(b.breakdown?.adjustmentNote ?? "");
         setEditAdjustmentRuleId(b.breakdown?.adjustmentRuleId ?? "");
         setAdjustmentSaved(false);
@@ -1648,9 +1648,6 @@ export default function Billing({
                                                         const accommodationBase =
                                                             (selected.breakdown
                                                                 ?.baseAmount ??
-                                                                0) +
-                                                            (selected.breakdown
-                                                                ?.guestExtra ??
                                                                 0);
                                                         const discountAmt =
                                                             Math.round(
@@ -1703,6 +1700,9 @@ export default function Billing({
                                                                         );
                                                                         setEditAdjustmentNote(
                                                                             rule.name,
+                                                                        );
+                                                                        setEditAdjustmentType(
+                                                                            "decrease",
                                                                         );
                                                                     }
                                                                     setAdjustmentSaved(
@@ -1863,14 +1863,10 @@ export default function Billing({
                                     </div>
 
                                     {/* プレビュー */}
-                                    {(detailSelectedRule || editAdjustment !== 0) && (
+                                    {editAdjustment !== 0 && (
                                         (() => {
-                                            const ruleDiscount = detailSelectedRule
-                                                ? -(detailSelectedRule.discountPercent / 100) * selected.amount
-                                                : 0;
                                             const manualAdjustment = editAdjustmentType === "increase" ? -editAdjustment : editAdjustment;
-                                            const totalAdjustment = ruleDiscount + manualAdjustment;
-                                            const isDiscount = totalAdjustment < 0;
+                                            const isDiscount = manualAdjustment < 0;
 
                                             return (
                                                 <>
@@ -1891,7 +1887,7 @@ export default function Billing({
                                                         >
                                                             {isDiscount ? "−" : "+"}
                                                             ¥
-                                                            {Math.abs(totalAdjustment).toLocaleString()}
+                                                            {Math.abs(manualAdjustment).toLocaleString()}
                                                         </span>
                                                     </div>
                                                     <div className="flex justify-between text-xs text-gray-500">
@@ -1901,7 +1897,7 @@ export default function Billing({
                                                             {(
                                                                 selected.amount -
                                                                 (selected.breakdown.adjustment ?? 0) +
-                                                                totalAdjustment
+                                                                manualAdjustment
                                                             ).toLocaleString()}
                                                         </span>
                                                     </div>
