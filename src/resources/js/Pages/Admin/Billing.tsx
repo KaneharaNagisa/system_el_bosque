@@ -1827,7 +1827,7 @@ export default function Billing({
                                                 value={
                                                     editAdjustment === 0
                                                         ? ""
-                                                        : editAdjustment
+                                                        : Math.abs(editAdjustment)
                                                 }
                                                 onChange={(e) => {
                                                     const sanitized = e.target.value.replace(/[^0-9]/g, "");

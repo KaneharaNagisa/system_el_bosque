@@ -2334,7 +2334,7 @@ export default function Reservations({
                                                     value={
                                                         editAdjustment === 0
                                                             ? ""
-                                                            : editAdjustment
+                                                            : Math.abs(editAdjustment)
                                                     }
                                                     onChange={(e) => {
                                                         const sanitized = e.target.value.replace(/[^0-9]/g, "");
@@ -3398,7 +3398,7 @@ export default function Reservations({
                                                                     newForm.adjustment ===
                                                                     0
                                                                         ? ""
-                                                                        : newForm.adjustment
+                                                                        : Math.abs(newForm.adjustment)
                                                                 }
                                                                 onChange={(
                                                                     e,
