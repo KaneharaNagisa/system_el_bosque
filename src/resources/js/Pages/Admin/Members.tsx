@@ -1012,20 +1012,21 @@ export default function Members({
                                     <label className="text-xs text-gray-600">
                                         宿泊利用回数
                                         <input
-                                            type="number"
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
                                             min="0"
                                             value={editForm.lodgingUsageCount}
-                                            onChange={(event) =>
+                                            onChange={(event) => {
+                                                const sanitized = event.target.value.replace(/[^0-9]/g, "");
                                                 setEF(
                                                     "lodgingUsageCount",
                                                     Math.max(
                                                         0,
-                                                        Number(
-                                                            event.target.value,
-                                                        ),
+                                                        sanitized === "" ? 0 : Number(sanitized),
                                                     ),
                                                 )
-                                            }
+                                            }}
                                             className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                         />
                                     </label>
@@ -1033,21 +1034,21 @@ export default function Members({
                                         <label className="text-xs text-gray-600">
                                             時間貸し利用回数
                                             <input
-                                                type="number"
+                                                type="text"
+                                                inputMode="numeric"
+                                                pattern="[0-9]*"
                                                 min="0"
                                                 value={editForm.dayUseUsageCount}
-                                                onChange={(event) =>
+                                                onChange={(event) => {
+                                                    const sanitized = event.target.value.replace(/[^0-9]/g, "");
                                                     setEF(
                                                         "dayUseUsageCount",
                                                         Math.max(
                                                             0,
-                                                            Number(
-                                                                event.target
-                                                                    .value,
-                                                            ),
+                                                            sanitized === "" ? 0 : Number(sanitized),
                                                         ),
                                                     )
-                                                }
+                                                }}
                                                 className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                             />
                                         </label>
@@ -1794,23 +1795,23 @@ export default function Members({
                                             <label className="block text-xs text-gray-600">
                                                 宿泊利用回数
                                                 <input
-                                                    type="number"
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    pattern="[0-9]*"
                                                     min="0"
                                                     value={
                                                         newForm.lodgingUsageCount
                                                     }
-                                                    onChange={(event) =>
+                                                    onChange={(event) => {
+                                                        const sanitized = event.target.value.replace(/[^0-9]/g, "");
                                                         setNF(
                                                             "lodgingUsageCount",
                                                             Math.max(
                                                                 0,
-                                                                Number(
-                                                                    event.target
-                                                                        .value,
-                                                                ),
+                                                                sanitized === "" ? 0 : Number(sanitized),
                                                             ),
                                                         )
-                                                    }
+                                                    }}
                                                     className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                                 />
                                             </label>
@@ -1818,24 +1819,23 @@ export default function Members({
                                                 <label className="block text-xs text-gray-600">
                                                     時間貸し利用回数
                                                     <input
-                                                        type="number"
+                                                        type="text"
+                                                        inputMode="numeric"
+                                                        pattern="[0-9]*"
                                                         min="0"
                                                         value={
                                                             newForm.dayUseUsageCount
                                                         }
-                                                        onChange={(event) =>
+                                                        onChange={(event) => {
+                                                            const sanitized = event.target.value.replace(/[^0-9]/g, "");
                                                             setNF(
                                                                 "dayUseUsageCount",
                                                                 Math.max(
                                                                     0,
-                                                                    Number(
-                                                                        event
-                                                                            .target
-                                                                            .value,
-                                                                    ),
+                                                                    sanitized === "" ? 0 : Number(sanitized),
                                                                 ),
                                                             )
-                                                        }
+                                                        }}
                                                         className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                                     />
                                                 </label>

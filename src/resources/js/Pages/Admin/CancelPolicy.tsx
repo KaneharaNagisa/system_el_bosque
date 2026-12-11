@@ -234,16 +234,17 @@ export default function CancelPolicy({ policies }: { policies: Policy[] }) {
                                         キャンセル前日数
                                     </label>
                                     <input
-                                        type="number"
+                                        type="text"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
                                         value={formData.daysBefore}
-                                        onChange={(e) =>
+                                        onChange={(e) => {
+                                            const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                             setFormData((p) => ({
                                                 ...p,
-                                                daysBefore: Number(
-                                                    e.target.value,
-                                                ),
+                                                daysBefore: sanitized === "" ? 0 : Number(sanitized),
                                             }))
-                                        }
+                                        }}
                                         min={0}
                                         className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#0a2105]"
                                     />
@@ -253,16 +254,17 @@ export default function CancelPolicy({ policies }: { policies: Policy[] }) {
                                         キャンセル料率（%）
                                     </label>
                                     <input
-                                        type="number"
+                                        type="text"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
                                         value={formData.chargeRate}
-                                        onChange={(e) =>
+                                        onChange={(e) => {
+                                            const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                             setFormData((p) => ({
                                                 ...p,
-                                                chargeRate: Number(
-                                                    e.target.value,
-                                                ),
+                                                chargeRate: sanitized === "" ? 0 : Number(sanitized),
                                             }))
-                                        }
+                                        }}
                                         min={0}
                                         max={100}
                                         className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#0a2105]"

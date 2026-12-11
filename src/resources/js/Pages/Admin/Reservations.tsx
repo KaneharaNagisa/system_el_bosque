@@ -2291,7 +2291,9 @@ export default function Reservations({
                                                     ¥
                                                 </span>
                                                 <input
-                                                    type="number"
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    pattern="[0-9]*"
                                                     step="500"
                                                     value={
                                                         editAdjustment === 0
@@ -2299,13 +2301,13 @@ export default function Reservations({
                                                             : editAdjustment
                                                     }
                                                     onChange={(e) => {
+                                                        const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                                         const v =
-                                                            e.target.value ===
+                                                            sanitized ===
                                                             ""
                                                                 ? 0
                                                                 : parseInt(
-                                                                      e.target
-                                                                          .value,
+                                                                      sanitized,
                                                                       10,
                                                                   );
                                                         setEditAdjustment(
@@ -3326,7 +3328,9 @@ export default function Reservations({
                                                                 ¥
                                                             </span>
                                                             <input
-                                                                type="number"
+                                                                type="text"
+                                                                inputMode="numeric"
+                                                                pattern="[0-9]*"
                                                                 step="500"
                                                                 value={
                                                                     newForm.adjustment ===
@@ -3337,15 +3341,13 @@ export default function Reservations({
                                                                 onChange={(
                                                                     e,
                                                                 ) => {
+                                                                    const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                                                     const v =
-                                                                        e.target
-                                                                            .value ===
+                                                                        sanitized ===
                                                                         ""
                                                                             ? 0
                                                                             : parseInt(
-                                                                                  e
-                                                                                      .target
-                                                                                      .value,
+                                                                                  sanitized,
                                                                                   10,
                                                                               );
                                                                     setNewForm(

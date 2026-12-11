@@ -893,17 +893,17 @@ export default function Experiences({
                                                 料金（円）
                                             </label>
                                             <input
-                                                type="number"
+                                                type="text"
+                                                inputMode="numeric"
+                                                pattern="[0-9]*"
                                                 value={formData.price}
-                                                onChange={(e) =>
+                                                onChange={(e) => {
+                                                    const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                                     setFormData((f) => ({
                                                         ...f,
-                                                        price:
-                                                            parseInt(
-                                                                e.target.value,
-                                                            ) || 0,
+                                                        price: sanitized === "" ? 0 : parseInt(sanitized),
                                                     }))
-                                                }
+                                                }}
                                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#0a2105] outline-none"
                                             />
                                         </div>

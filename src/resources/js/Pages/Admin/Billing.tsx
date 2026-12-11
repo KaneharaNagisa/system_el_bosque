@@ -1098,12 +1098,14 @@ export default function Billing({
                                     回数券枚数
                                     <span className="ml-1 text-red-500">*</span>
                                     <input
-                                        type="number"
+                                        type="text"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
                                         min="1"
                                         value={ticketForm.ticket_count}
                                         onChange={(event) => {
-                                            const ticketCount =
-                                                event.target.value;
+                                            const sanitized = event.target.value.replace(/[^0-9]/g, "");
+                                            const ticketCount = sanitized === "" ? 0 : sanitized;
                                             setTicketForm((current) => ({
                                                 ...current,
                                                 ticket_count: ticketCount,
@@ -1125,15 +1127,18 @@ export default function Billing({
                                     合計金額
                                     <span className="ml-1 text-red-500">*</span>
                                     <input
-                                        type="number"
+                                        type="text"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
                                         min="0"
                                         value={ticketForm.amount}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
+                                            const sanitized = event.target.value.replace(/[^0-9]/g, "");
                                             setTicketForm((current) => ({
                                                 ...current,
-                                                amount: event.target.value,
+                                                amount: sanitized === "" ? "0" : sanitized,
                                             }))
-                                        }
+                                        }}
                                         className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal"
                                     />
                                     {ticketErrors.amount && (
@@ -1781,7 +1786,9 @@ export default function Billing({
                                                 ¥
                                             </span>
                                             <input
-                                                type="number"
+                                                type="text"
+                                                inputMode="numeric"
+                                                pattern="[0-9]*"
                                                 step="500"
                                                 value={
                                                     editAdjustment === 0
@@ -1789,12 +1796,12 @@ export default function Billing({
                                                         : editAdjustment
                                                 }
                                                 onChange={(e) => {
+                                                    const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                                     const v =
-                                                        e.target.value === ""
+                                                        sanitized === ""
                                                             ? 0
                                                             : parseInt(
-                                                                  e.target
-                                                                      .value,
+                                                                  sanitized,
                                                                   10,
                                                               );
                                                     setEditAdjustment(

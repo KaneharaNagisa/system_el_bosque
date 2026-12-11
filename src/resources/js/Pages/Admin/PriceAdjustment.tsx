@@ -511,16 +511,19 @@ export default function PriceAdjustment({ rules }: { rules: PriceRule[] }) {
                                     </label>
                                     <div className="flex items-center gap-2">
                                         <input
-                                            type="number"
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
                                             min={1}
                                             max={100}
                                             value={form.discount_percent}
-                                            onChange={(e) =>
+                                            onChange={(e) => {
+                                                const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                                 setF(
                                                     "discount_percent",
-                                                    Number(e.target.value),
+                                                    sanitized === "" ? 0 : Number(sanitized),
                                                 )
-                                            }
+                                            }}
                                             className={`w-24 px-3 py-2.5 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#0a2105] text-right ${errors.discount_percent ? "border-red-400 bg-red-50" : "border-gray-300"}`}
                                         />
                                         <span className="text-sm text-gray-500">
@@ -675,19 +678,21 @@ export default function PriceAdjustment({ rules }: { rules: PriceRule[] }) {
                                                     </p>
                                                     <div className="flex items-center gap-1.5">
                                                         <input
-                                                            type="number"
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            pattern="[0-9]*"
                                                             min={1}
                                                             max={20}
                                                             value={
                                                                 form.guest_min
                                                             }
-                                                            onChange={(e) =>
+                                                            onChange={(e) => {
+                                                                const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                                                 setF(
                                                                     "guest_min",
-                                                                    e.target
-                                                                        .value,
+                                                                    sanitized === "" ? 0 : sanitized,
                                                                 )
-                                                            }
+                                                            }}
                                                             placeholder="例: 4"
                                                             className={`w-full px-2 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#0a2105] bg-white text-right ${errors.guest_min ? "border-red-400" : "border-gray-300"}`}
                                                         />
@@ -707,19 +712,21 @@ export default function PriceAdjustment({ rules }: { rules: PriceRule[] }) {
                                                     </p>
                                                     <div className="flex items-center gap-1.5">
                                                         <input
-                                                            type="number"
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            pattern="[0-9]*"
                                                             min={1}
                                                             max={20}
                                                             value={
                                                                 form.guest_max
                                                             }
-                                                            onChange={(e) =>
+                                                            onChange={(e) => {
+                                                                const sanitized = e.target.value.replace(/[^0-9]/g, "");
                                                                 setF(
                                                                     "guest_max",
-                                                                    e.target
-                                                                        .value,
+                                                                    sanitized === "" ? 0 : sanitized,
                                                                 )
-                                                            }
+                                                            }}
                                                             placeholder="例: 6"
                                                             className={`w-full px-2 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#0a2105] bg-white text-right ${errors.guest_max ? "border-red-400" : "border-gray-300"}`}
                                                         />
